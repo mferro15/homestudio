@@ -1,0 +1,1998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a2332">
+<title>HomeStudio — Free Home Design & Renovation Planner</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{
+  --bg:#12161f; --panel:#1a2332; --panel2:#222d40; --line:#2e3b52;
+  --text:#e8edf5; --muted:#8fa0b8; --accent:#4da3ff; --accent2:#39c98e;
+  --warn:#ffb84d; --danger:#ff6b6b; --radius:12px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px;}
+#app{display:flex;flex-direction:column;height:100%;}
+
+/* ---------- Top bar ---------- */
+#topbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);
+  border-bottom:1px solid var(--line);flex:0 0 auto;z-index:50;}
+#topbar .logo{font-weight:800;font-size:16px;letter-spacing:.3px;white-space:nowrap;}
+#topbar .logo span{color:var(--accent);}
+#projectSelect{flex:1;min-width:60px;max-width:280px;background:var(--panel2);color:var(--text);
+  border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:14px;}
+.iconbtn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;
+  padding:7px 10px;font-size:14px;cursor:pointer;white-space:nowrap;}
+.iconbtn:active{background:var(--line);}
+#saveState{font-size:11px;color:var(--muted);white-space:nowrap;}
+
+/* ---------- Tab bar (bottom) ---------- */
+#tabbar{display:flex;background:var(--panel);border-top:1px solid var(--line);flex:0 0 auto;
+  padding-bottom:env(safe-area-inset-bottom);z-index:50;}
+.tab{flex:1;text-align:center;padding:8px 2px 6px;color:var(--muted);cursor:pointer;font-size:10.5px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;border-top:2px solid transparent;user-select:none;}
+.tab .ticon{font-size:19px;line-height:1;}
+.tab.active{color:var(--accent);border-top-color:var(--accent);}
+
+/* ---------- Views ---------- */
+#views{flex:1;position:relative;overflow:hidden;}
+.view{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;}
+.view.active{display:flex;}
+.view .scrollwrap{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px;}
+
+/* ---------- Plan editor ---------- */
+#planWrap{flex:1;position:relative;overflow:hidden;background:#0d1118;}
+#planCanvas{position:absolute;inset:0;touch-action:none;}
+#planTools{display:flex;gap:6px;overflow-x:auto;padding:8px;background:var(--panel);
+  border-bottom:1px solid var(--line);flex:0 0 auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+#planTools::-webkit-scrollbar{display:none;}
+.tool{flex:0 0 auto;background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  border-radius:8px;padding:8px 11px;font-size:13px;cursor:pointer;white-space:nowrap;user-select:none;}
+.tool.active{background:var(--accent);color:#04101f;border-color:var(--accent);font-weight:700;}
+#planStatus{position:absolute;left:10px;bottom:10px;background:rgba(20,28,44,.88);border:1px solid var(--line);
+  padding:6px 10px;border-radius:8px;font-size:12px;color:var(--muted);pointer-events:none;max-width:75%;}
+#zoomCtrls{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;}
+#zoomCtrls button{width:40px;height:40px;border-radius:10px;background:rgba(26,35,50,.92);color:var(--text);
+  border:1px solid var(--line);font-size:19px;cursor:pointer;}
+#imgOpacityWrap{position:absolute;left:10px;top:10px;background:rgba(20,28,44,.88);border:1px solid var(--line);
+  padding:6px 10px;border-radius:8px;font-size:12px;display:none;align-items:center;gap:6px;}
+
+/* ---------- Generic panels/cards ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px;}
+.card h3{margin:0 0 8px;font-size:15px;}
+.card .sub{color:var(--muted);font-size:12.5px;margin-bottom:10px;line-height:1.45;}
+.btn{background:var(--accent);color:#04101f;border:none;border-radius:9px;padding:10px 14px;
+  font-size:14px;font-weight:700;cursor:pointer;}
+.btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line);font-weight:600;}
+.btn.green{background:var(--accent2);}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid var(--danger);}
+.btn:disabled{opacity:.5;}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+input[type=text],input[type=number],input[type=url],textarea,select{
+  background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;
+  padding:9px 10px;font-size:14px;width:100%;font-family:inherit;}
+textarea{resize:vertical;min-height:70px;}
+label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:600;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.pill{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:20px;
+  padding:4px 10px;font-size:12px;color:var(--muted);margin:2px 4px 2px 0;}
+
+/* ---------- Photo grid ---------- */
+.photogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;}
+.photocell{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);
+  aspect-ratio:1;background:var(--panel2);cursor:pointer;}
+.photocell img,.photocell video{width:100%;height:100%;object-fit:cover;display:block;}
+.photocell .tag{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;
+  font-size:10px;padding:2px 6px;border-radius:6px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* ---------- Modals ---------- */
+.modal{position:fixed;inset:0;background:rgba(5,9,16,.72);display:none;z-index:200;
+  align-items:flex-end;justify-content:center;}
+.modal.open{display:flex;}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;
+  max-width:640px;max-height:88vh;overflow-y:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling:touch;}
+@media(min-width:700px){.modal{align-items:center;} .sheet{border-radius:16px;max-height:85vh;}}
+.sheet h2{margin:0 0 4px;font-size:17px;display:flex;justify-content:space-between;align-items:center;}
+.closex{background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:2px 8px;}
+
+/* ---------- 3D ---------- */
+#threeWrap{flex:1;position:relative;background:#0d1118;}
+#threeCanvasHolder{position:absolute;inset:0;touch-action:none;}
+#threeCtrls{display:flex;gap:6px;overflow-x:auto;padding:8px;background:var(--panel);border-bottom:1px solid var(--line);}
+
+/* ---------- Map ---------- */
+#mapWrap{flex:1;position:relative;}
+#map{position:absolute;inset:0;background:#0d1118;}
+#mapTop{display:flex;gap:6px;padding:8px;background:var(--panel);border-bottom:1px solid var(--line);}
+#mapTop input{flex:1;}
+.leaflet-container{font:inherit;}
+
+/* ---------- Ideas ---------- */
+.renderimg{width:100%;border-radius:10px;border:1px solid var(--line);display:block;background:var(--panel2);min-height:120px;}
+.micbtn{background:var(--panel2);border:1px solid var(--line);color:var(--accent);border-radius:8px;
+  padding:8px 11px;font-size:16px;cursor:pointer;flex:0 0 auto;}
+.micbtn.listening{background:var(--danger);color:#fff;animation:pulse 1s infinite;}
+@keyframes pulse{50%{opacity:.6;}}
+
+/* ---------- Misc ---------- */
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:26px 10px;line-height:1.5;}
+.hr{border-top:1px solid var(--line);margin:12px 0;}
+a{color:var(--accent);}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:#0b1420;color:var(--text);
+  border:1px solid var(--accent);padding:10px 16px;border-radius:10px;font-size:13px;z-index:400;display:none;max-width:86%;}
+.pinDot{position:absolute;width:14px;height:14px;border-radius:50%;}
+.hidden{display:none!important;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="logo">Home<span>Studio</span></div>
+    <select id="projectSelect"></select>
+    <button class="iconbtn" id="btnNewProject" title="New project">＋</button>
+    <button class="iconbtn" id="btnProjectMenu" title="Project settings">⚙</button>
+    <span id="saveState">saved</span>
+  </div>
+
+  <div id="views">
+
+    <!-- ============ PLAN VIEW ============ -->
+    <div class="view active" id="view-plan">
+      <div id="planTools">
+        <div class="tool active" data-tool="select">✥ Select</div>
+        <div class="tool" data-tool="wall">▭ Wall</div>
+        <div class="tool" data-tool="room">⬚ Room</div>
+        <div class="tool" data-tool="dim">↔ Dimension</div>
+        <div class="tool" data-tool="pin">📍 Pin</div>
+        <div class="tool" data-tool="label">A Label</div>
+        <div class="tool" data-tool="calib">🎯 Calibrate</div>
+        <div class="tool" data-tool="erase">🧹 Erase</div>
+        <div class="tool" id="btnImportPlan">📄 Import plan</div>
+        <div class="tool" id="btnUndo">↶ Undo</div>
+        <div class="tool" id="btnExportPNG">🖼 Export PNG</div>
+        <div class="tool" id="btnExportPDF">📋 Contractor PDF</div>
+      </div>
+      <div id="planWrap">
+        <canvas id="planCanvas"></canvas>
+        <div id="imgOpacityWrap">Plan image <input type="range" id="imgOpacity" min="0" max="100" value="70" style="width:90px"> <button class="closex" id="btnRemoveBase" title="Remove base image" style="font-size:15px">✕</button></div>
+        <div id="planStatus">Draw walls, or import an existing plan / MagicPlan PDF to trace.</div>
+        <div id="zoomCtrls">
+          <button id="zoomIn">＋</button>
+          <button id="zoomOut">－</button>
+          <button id="zoomFit" style="font-size:12px">FIT</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 3D VIEW ============ -->
+    <div class="view" id="view-3d">
+      <div id="threeCtrls">
+        <div class="tool" id="btnRebuild3D">↻ Rebuild</div>
+        <div class="tool" data-elev="persp">🏠 3D</div>
+        <div class="tool" data-elev="N">Elev N</div>
+        <div class="tool" data-elev="S">Elev S</div>
+        <div class="tool" data-elev="E">Elev E</div>
+        <div class="tool" data-elev="W">Elev W</div>
+        <div class="tool" data-elev="top">Top</div>
+        <div class="tool" id="btnSnap3D">📷 Save view</div>
+        <div class="tool" id="btnWallH">Wall height</div>
+        <div class="tool" id="btnImportScan">📦 Import scan</div>
+        <div class="tool" id="btnScans">🗂 Scans</div>
+      </div>
+      <div id="threeWrap"><div id="threeCanvasHolder"></div>
+        <div id="planStatus3d" style="position:absolute;left:10px;bottom:10px;background:rgba(20,28,44,.88);border:1px solid var(--line);padding:6px 10px;border-radius:8px;font-size:12px;color:var(--muted);pointer-events:none;">Drag to orbit · wheel/pinch to zoom · walls come from the Plan tab</div>
+      </div>
+    </div>
+
+    <!-- ============ MAP VIEW ============ -->
+    <div class="view" id="view-map">
+      <div id="mapTop">
+        <input type="text" id="addrInput" placeholder="Type an address… e.g. 12 Main St, Vineyard Haven MA">
+        <button class="iconbtn" id="btnGeocode">🔎</button>
+        <button class="iconbtn" id="btnLocate" title="Use my location">📡</button>
+        <button class="iconbtn" id="btnSatCapture" title="Capture satellite view as scaled site plan">🛰→📐</button>
+      </div>
+      <div id="mapWrap"><div id="map"></div></div>
+    </div>
+
+    <!-- ============ PHOTOS VIEW ============ -->
+    <div class="view" id="view-photos">
+      <div class="scrollwrap">
+        <div class="card">
+          <h3>Photos & videos of the existing space</h3>
+          <div class="sub">Snap with your camera or upload what you already have. Then open any photo to <b>measure real dimensions</b> from it, or attach it to a pin on your plan.</div>
+          <div class="row">
+            <button class="btn" id="btnCamera">📷 Camera</button>
+            <button class="btn secondary" id="btnUploadMedia">⬆ Upload photos/videos</button>
+          </div>
+        </div>
+        <div class="photogrid" id="photoGrid"></div>
+        <div class="empty" id="photosEmpty">No photos yet — snap or upload some of the vineyard house or the bathroom.</div>
+      </div>
+    </div>
+
+    <!-- ============ IDEAS / AI RENDER VIEW ============ -->
+    <div class="view" id="view-ideas">
+      <div class="scrollwrap">
+        <div class="card">
+          <h3>Renovation visualizer <span class="pill" style="float:right">free AI · no signup</span></h3>
+          <div class="sub">Describe the space and what you want to change — type it or tap 🎤 and talk. It generates realistic rendering options (fence in the yard, bunk beds, finished basement, new deck, bathroom remodel…). Mention materials from your photos ("weathered gray cedar shingles", "white subway tile") to match the existing look.</div>
+          <label class="f">Which space?</label>
+          <div class="row"><select id="ideaSpace" style="flex:1"></select></div>
+          <label class="f">Existing space (what's there now)</label>
+          <div class="row"><textarea id="ideaExisting" placeholder="e.g. small yard behind a gray-shingled cape cod house, patchy grass, no fence"></textarea><button class="micbtn" data-mic="ideaExisting">🎤</button></div>
+          <label class="f">What do you want to do?</label>
+          <div class="row"><textarea id="ideaChange" placeholder="e.g. add a 4-ft white picket fence with a gate, stone path, hydrangeas along the fence line"></textarea><button class="micbtn" data-mic="ideaChange">🎤</button></div>
+          <div class="grid2">
+            <div><label class="f">Style</label>
+              <select id="ideaStyle">
+                <option>keep the existing style</option><option>coastal / Cape Cod</option><option>modern farmhouse</option>
+                <option>contemporary</option><option>rustic</option><option>traditional New England</option>
+                <option>Scandinavian</option><option>industrial</option><option>cottage</option>
+              </select></div>
+            <div><label class="f">View</label>
+              <select id="ideaView"><option>eye-level interior photo</option><option>eye-level exterior photo</option><option>wide-angle interior</option><option>wide-angle exterior</option><option>corner view</option></select></div>
+          </div>
+          <label class="f">Number of options</label>
+          <div class="row">
+            <select id="ideaCount" style="max-width:90px"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+            <button class="btn green" id="btnGenerate" style="flex:1">✨ Generate renderings</button>
+          </div>
+        </div>
+        <div id="renderResults"></div>
+        <div class="card">
+          <h3>Saved renderings</h3>
+          <div class="photogrid" id="renderGrid"></div>
+          <div class="empty" id="rendersEmpty">Generated options you save will appear here and can be attached to pins on your plan.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ PRODUCTS VIEW ============ -->
+    <div class="view" id="view-products">
+      <div class="scrollwrap">
+        <div class="card">
+          <h3>Find finishes & products</h3>
+          <div class="sub">Search retailers for fixtures, finishes, furniture and materials, then save them with dimensions so you can drop a to-scale footprint right onto your floor plan.</div>
+          <div class="row"><input type="text" id="prodSearch" placeholder="e.g. 60 inch freestanding tub"></div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn secondary" data-shop="google">Google Shopping</button>
+            <button class="btn secondary" data-shop="homedepot">Home Depot</button>
+            <button class="btn secondary" data-shop="lowes">Lowe's</button>
+            <button class="btn secondary" data-shop="wayfair">Wayfair</button>
+            <button class="btn secondary" data-shop="ikea">IKEA</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Add a product</h3>
+          <div class="grid2">
+            <div><label class="f">Name</label><input type="text" id="prodName" placeholder="Kohler 60&quot; tub"></div>
+            <div><label class="f">Link (optional)</label><input type="url" id="prodUrl" placeholder="https://…"></div>
+          </div>
+          <div class="grid3">
+            <div><label class="f">Width (in)</label><input type="number" id="prodW" placeholder="60"></div>
+            <div><label class="f">Depth (in)</label><input type="number" id="prodD" placeholder="32"></div>
+            <div><label class="f">Height (in)</label><input type="number" id="prodH" placeholder="24"></div>
+          </div>
+          <label class="f">Notes (finish, price, SKU…)</label>
+          <input type="text" id="prodNotes" placeholder="brushed nickel, $899">
+          <div class="row" style="margin-top:10px"><button class="btn" id="btnAddProduct">＋ Save product</button></div>
+        </div>
+        <div id="productList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tabbar">
+    <div class="tab active" data-view="plan"><div class="ticon">📐</div>Plan</div>
+    <div class="tab" data-view="3d"><div class="ticon">🧊</div>3D</div>
+    <div class="tab" data-view="map"><div class="ticon">🗺</div>Map</div>
+    <div class="tab" data-view="photos"><div class="ticon">📷</div>Photos</div>
+    <div class="tab" data-view="ideas"><div class="ticon">✨</div>Ideas</div>
+    <div class="tab" data-view="products"><div class="ticon">🛒</div>Products</div>
+  </div>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div class="modal" id="pinModal"><div class="sheet">
+  <h2><span id="pinTitle">Pin</span><button class="closex" data-close="pinModal">✕</button></h2>
+  <label class="f">Name</label><input type="text" id="pinName" placeholder="Back yard / Bunk room / Bathroom…">
+  <label class="f">Notes about the existing space</label><textarea id="pinNotes"></textarea>
+  <label class="f">Photos of this space</label>
+  <div class="photogrid" id="pinPhotoGrid"></div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn secondary" id="btnPinAttach">🔗 Attach existing photos</button>
+    <button class="btn secondary" id="btnPinCamera">📷 Camera</button>
+  </div>
+  <div class="hr"></div>
+  <h3 style="margin:0 0 6px">Renovation options</h3>
+  <div id="pinOptions"></div>
+  <div class="row" style="margin-top:8px">
+    <input type="text" id="newOptTitle" placeholder="e.g. Option A — cedar fence" style="flex:1">
+    <button class="btn" id="btnAddOpt">＋</button>
+  </div>
+  <div class="row" style="margin-top:14px;justify-content:space-between">
+    <button class="btn danger" id="btnDeletePin">Delete pin</button>
+    <button class="btn" data-close="pinModal">Done</button>
+  </div>
+</div></div>
+
+<div class="modal" id="photoModal"><div class="sheet" style="max-width:900px">
+  <h2><span id="photoModalTitle">Photo</span><button class="closex" data-close="photoModal">✕</button></h2>
+  <div class="sub" id="photoMeasureHint">To measure: tap <b>Set reference</b>, drag a line along something with a known size (door = 80" tall, standard counter = 36"), enter its real length. Then <b>Measure</b> lines show true dimensions.</div>
+  <div style="position:relative">
+    <canvas id="photoCanvas" style="width:100%;border-radius:10px;border:1px solid var(--line);touch-action:none;display:block"></canvas>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="btn secondary" id="btnPhotoCalib">🎯 Set reference</button>
+    <button class="btn secondary" id="btnPhotoMeasure">📏 Measure</button>
+    <button class="btn secondary" id="btnPhotoClearM">Clear lines</button>
+  </div>
+  <label class="f">Attach to pin</label>
+  <select id="photoPinSelect"></select>
+  <label class="f">Caption</label><input type="text" id="photoCaption">
+  <div class="row" style="margin-top:14px;justify-content:space-between">
+    <button class="btn danger" id="btnDeletePhoto">Delete</button>
+    <button class="btn" id="btnPhotoDone">Done</button>
+  </div>
+</div></div>
+
+<div class="modal" id="projectModal"><div class="sheet">
+  <h2>Project settings<button class="closex" data-close="projectModal">✕</button></h2>
+  <label class="f">Project name</label><input type="text" id="projName">
+  <label class="f">Address</label><input type="text" id="projAddr" placeholder="Set from the Map tab or type here">
+  <div class="grid2">
+    <div><label class="f">Wall height (ft)</label><input type="number" id="projWallH" step="0.5" value="8"></div>
+    <div><label class="f">Units</label><select id="projUnits"><option value="ftin">feet & inches</option><option value="ft">decimal feet</option><option value="m">meters</option></select></div>
+  </div>
+  <div class="hr"></div>
+  <div class="row">
+    <button class="btn secondary" id="btnExportProject">⬇ Export project file</button>
+    <button class="btn secondary" id="btnImportProject">⬆ Import project file</button>
+  </div>
+  <div class="sub" style="margin-top:8px">Export saves everything (plan, photos, renders) as one file — your free backup, and how you share a project between phone and laptop.</div>
+  <div class="row" style="margin-top:8px;justify-content:space-between">
+    <button class="btn danger" id="btnDeleteProject">Delete project</button>
+    <button class="btn" data-close="projectModal">Done</button>
+  </div>
+</div></div>
+
+<div class="modal" id="attachModal"><div class="sheet">
+  <h2>Attach photos<button class="closex" data-close="attachModal">✕</button></h2>
+  <div class="sub">Tap photos to attach/detach them from this pin.</div>
+  <div class="photogrid" id="attachGrid"></div>
+  <div class="row" style="margin-top:14px"><button class="btn" data-close="attachModal">Done</button></div>
+</div></div>
+
+<div id="toast"></div>
+<input type="file" id="fileMedia" accept="image/*,video/*" multiple class="hidden">
+<input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="filePlan" accept="image/*,.pdf" class="hidden">
+<input type="file" id="fileProject" accept=".homestudio,.json" class="hidden">
+<input type="file" id="fileScan" accept=".glb,.gltf,.obj" class="hidden">
+<div class="modal" id="scansModal"><div class="sheet">
+  <h2>3D scans<button class="closex" data-close="scansModal">✕</button></h2>
+  <div class="sub">Walk-through scans from MagicPlan, Scaniverse, Polycam, 3D Scanner App, etc. Export as <b>GLB</b> (best), GLTF, or OBJ and import here — they appear to scale in your 3D view. Scanner apps export in meters; change the unit if yours differs.</div>
+  <div id="scansList"></div>
+  <div class="row" style="margin-top:10px">
+    <button class="btn" id="btnImportScan2">📦 Import a scan file</button>
+    <button class="btn" data-close="scansModal">Done</button>
+  </div>
+</div></div>
+<script>
+/* =====================================================================
+   HomeStudio — free home design & renovation planner
+   Everything runs in your browser. Data stays on your device (IndexedDB).
+   ===================================================================== */
+
+/* ======== js1_core.js ======== */
+/* ============ utils ============ */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
+function toast(msg, ms=2600){ const t=$('#toast'); t.textContent=msg; t.style.display='block';
+  clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', ms); }
+function esc(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* length formatting — world units are FEET */
+function fmtLen(ft){
+  const u = P().units || 'ftin';
+  if(u==='m') return (ft*0.3048).toFixed(2)+' m';
+  if(u==='ft') return ft.toFixed(2)+"'";
+  const neg = ft<0; ft=Math.abs(ft);
+  let f=Math.floor(ft), i=Math.round((ft-f)*12);
+  if(i===12){f++;i=0;}
+  return (neg?'-':'')+(f? f+"'":'')+(i||!f? i+'"':'');
+}
+
+/* ============ IndexedDB storage (with in-memory fallback) ============ */
+let db, memMode=false;
+const mem={projects:new Map(), files:new Map()};
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function openDB(){ return new Promise((res,rej)=>{
+  const rq = indexedDB.open('homestudio', 1);
+  rq.onupgradeneeded = e => {
+    const d = e.target.result;
+    if(!d.objectStoreNames.contains('projects')) d.createObjectStore('projects',{keyPath:'id'});
+    if(!d.objectStoreNames.contains('files')) d.createObjectStore('files',{keyPath:'id'});
+  };
+  rq.onsuccess = e => { db=e.target.result; res(); };
+  rq.onerror = e => rej(e);
+});}
+const idb = {
+  put:(store,val)=>memMode? (mem[store].set(val.id,val), Promise.resolve())
+    : new Promise((res,rej)=>{const t=db.transaction(store,'readwrite');t.objectStore(store).put(val);t.oncomplete=res;t.onerror=rej;}),
+  get:(store,key)=>memMode? Promise.resolve(mem[store].get(key))
+    : new Promise((res,rej)=>{const r=db.transaction(store).objectStore(store).get(key);r.onsuccess=()=>res(r.result);r.onerror=rej;}),
+  del:(store,key)=>memMode? (mem[store].delete(key), Promise.resolve())
+    : new Promise((res,rej)=>{const t=db.transaction(store,'readwrite');t.objectStore(store).delete(key);t.oncomplete=res;t.onerror=rej;}),
+  all:(store)=>memMode? Promise.resolve([...mem[store].values()])
+    : new Promise((res,rej)=>{const r=db.transaction(store).objectStore(store).getAll();r.onsuccess=()=>res(r.result);r.onerror=rej;})
+};
+
+/* file blobs: id -> {id, blob, type, name}; runtime object URLs cache */
+const fileURLs = {};
+async function storeFile(blob, type, name){
+  const id = uid();
+  await idb.put('files', {id, blob, type, name});
+  fileURLs[id] = URL.createObjectURL(blob);
+  return id;
+}
+async function fileURL(id){
+  if(fileURLs[id]) return fileURLs[id];
+  const rec = await idb.get('files', id);
+  if(!rec) return null;
+  fileURLs[id] = URL.createObjectURL(rec.blob);
+  return fileURLs[id];
+}
+
+/* ============ project state ============ */
+let projects = [];          // [{id,name}] index
+let proj = null;            // active full project object
+const P = () => proj;
+
+function newProject(name){
+  return {
+    id: uid(), name: name || 'My project', address:'', lat:null, lng:null,
+    units:'ftin', wallHeight:8, createdAt: Date.now(),
+    baseImage:null,          // {fileId, x, y, w, h(ft), opacity}
+    walls:[], rooms:[], labels:[], dims:[],
+    pins:[], photos:[], renders:[], products:[], scans:[]
+  };
+}
+
+let saveTimer=null;
+function markDirty(){
+  $('#saveState').textContent='saving…';
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(saveNow, 500);
+}
+async function saveNow(){
+  if(!proj) return;
+  await idb.put('projects', JSON.parse(JSON.stringify(proj)));
+  $('#saveState').textContent='saved';
+}
+
+async function loadProjectList(){
+  projects = await idb.all('projects');
+  projects.sort((a,b)=>a.createdAt-b.createdAt);
+  const sel=$('#projectSelect');
+  sel.innerHTML = projects.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  if(proj) sel.value = proj.id;
+}
+async function switchProject(id){
+  proj = await idb.get('projects', id);
+  if(!proj) return;
+  $('#projectSelect').value = id;
+  lsSet('hs_last', id);
+  await refreshAll();
+}
+async function refreshAll(){
+  planFit();
+  renderPhotoGrid(); renderRenderGrid(); renderProductList(); refreshIdeaSpaces();
+  build3D();
+  if(proj.lat && map) map.setView([proj.lat, proj.lng], 19);
+  planDraw();
+}
+
+/* ============ tabs / modals ============ */
+let activeView='plan';
+$$('#tabbar .tab').forEach(t=>t.addEventListener('click', ()=>{
+  $$('#tabbar .tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  activeView = t.dataset.view;
+  $$('.view').forEach(v=>v.classList.remove('active'));
+  $('#view-'+activeView).classList.add('active');
+  if(activeView==='plan'){ planResize(); }
+  if(activeView==='ideas'){ refreshIdeaSpaces(); }
+  if(activeView==='3d'){ threeResize(); build3D(); }
+  if(activeView==='map'){ initMap(); setTimeout(()=>map&&map.invalidateSize(), 60); }
+}));
+function openModal(id){ $('#'+id).classList.add('open'); }
+function closeModal(id){ $('#'+id).classList.remove('open'); }
+$$('[data-close]').forEach(b=>b.addEventListener('click', ()=>closeModal(b.dataset.close)));
+$$('.modal').forEach(m=>m.addEventListener('click', e=>{ if(e.target===m) m.classList.remove('open'); }));
+
+/* ============ topbar ============ */
+$('#projectSelect').addEventListener('change', e=>switchProject(e.target.value));
+$('#btnNewProject').addEventListener('click', async ()=>{
+  const name = prompt('Name the new project:', 'New project');
+  if(name===null) return;
+  proj = newProject(name.trim()||'New project');
+  await saveNow(); await loadProjectList(); await switchProject(proj.id);
+  toast('Project created');
+});
+$('#btnProjectMenu').addEventListener('click', ()=>{
+  $('#projName').value = proj.name; $('#projAddr').value = proj.address||'';
+  $('#projWallH').value = proj.wallHeight; $('#projUnits').value = proj.units;
+  openModal('projectModal');
+});
+$('#projName').addEventListener('input', e=>{ proj.name=e.target.value; markDirty(); loadProjectList(); });
+$('#projAddr').addEventListener('input', e=>{ proj.address=e.target.value; markDirty(); });
+$('#projWallH').addEventListener('input', e=>{ proj.wallHeight=parseFloat(e.target.value)||8; markDirty(); });
+$('#projUnits').addEventListener('change', e=>{ proj.units=e.target.value; markDirty(); planDraw(); });
+$('#btnDeleteProject').addEventListener('click', async ()=>{
+  if(!confirm('Delete this whole project? This cannot be undone.')) return;
+  await idb.del('projects', proj.id);
+  closeModal('projectModal');
+  await loadProjectList();
+  if(projects.length){ await switchProject(projects[0].id); }
+  else { proj=newProject('My home'); await saveNow(); await loadProjectList(); await switchProject(proj.id); }
+});
+
+/* export / import whole project (with embedded files) */
+$('#btnExportProject').addEventListener('click', async ()=>{
+  toast('Packing project…');
+  const out = JSON.parse(JSON.stringify(proj));
+  out._files = {};
+  const ids = new Set();
+  (proj.photos||[]).forEach(p=>ids.add(p.fileId));
+  (proj.renders||[]).forEach(r=>r.fileId&&ids.add(r.fileId));
+  (proj.scans||[]).forEach(sc=>ids.add(sc.fileId));
+  if(proj.baseImage&&proj.baseImage.fileId) ids.add(proj.baseImage.fileId);
+  for(const id of ids){
+    const rec = await idb.get('files', id);
+    if(rec) out._files[id] = {type:rec.type, name:rec.name, data: await blobToDataURL(rec.blob)};
+  }
+  const blob = new Blob([JSON.stringify(out)], {type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=(proj.name.replace(/[^\w\- ]/g,'')||'project')+'.homestudio';
+  a.click();
+});
+$('#btnImportProject').addEventListener('click', ()=>$('#fileProject').click());
+$('#fileProject').addEventListener('change', async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    const files = data._files||{}; delete data._files;
+    data.id = uid();
+    for(const oldId in files){
+      const rec = files[oldId];
+      const blob = dataURLToBlob(rec.data);
+      await idb.put('files', {id:oldId, blob, type:rec.type, name:rec.name});
+    }
+    proj = data; await saveNow(); await loadProjectList(); await switchProject(proj.id);
+    toast('Project imported ✓');
+  }catch(err){ toast('Could not import that file'); }
+  e.target.value='';
+});
+function blobToDataURL(blob){ return new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(blob); }); }
+function dataURLToBlob(durl){
+  const [h,b64]=durl.split(','); const mime=h.match(/:(.*?);/)[1];
+  const bin=atob(b64); const arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+  return new Blob([arr],{type:mime});
+}
+
+/* image compression on import */
+function compressImage(file, maxDim=1800, quality=0.85){
+  return new Promise(res=>{
+    const img=new Image();
+    img.onload=()=>{
+      let {width:w,height:h}=img;
+      if(Math.max(w,h)>maxDim){ const k=maxDim/Math.max(w,h); w=Math.round(w*k); h=Math.round(h*k); }
+      const c=document.createElement('canvas'); c.width=w; c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      c.toBlob(b=>res(b||file),'image/jpeg',quality);
+    };
+    img.onerror=()=>res(file);
+    img.src=URL.createObjectURL(file);
+  });
+}
+
+/* ======== js2_plan.js ======== */
+/* ============ PLAN EDITOR ============ */
+const planCanvas = $('#planCanvas');
+const pctx = planCanvas.getContext('2d');
+const view = { zoom: 12, ox: 0, oy: 0 };      // zoom = screen px per foot
+let planTool = 'select';
+let drawing = null;                            // in-progress line/rect {x1,y1,x2,y2}
+let dragTarget = null;                         // {kind:'pin'|'product'|'image', ref}
+const baseImgCache = {};                       // fileId -> HTMLImageElement
+let undoStack = [];
+
+function pushUndo(){
+  undoStack.push(JSON.stringify({walls:proj.walls, rooms:proj.rooms, labels:proj.labels,
+    dims:proj.dims, pins:proj.pins, baseImage:proj.baseImage,
+    products:proj.products.map(p=>({id:p.id, placed:p.placed}))}));
+  if(undoStack.length>60) undoStack.shift();
+}
+$('#btnUndo').addEventListener('click', ()=>{
+  const s=undoStack.pop(); if(!s){ toast('Nothing to undo'); return; }
+  const d=JSON.parse(s);
+  proj.walls=d.walls; proj.rooms=d.rooms; proj.labels=d.labels; proj.dims=d.dims; proj.pins=d.pins;
+  proj.baseImage=d.baseImage;
+  d.products.forEach(sp=>{ const p=proj.products.find(x=>x.id===sp.id); if(p) p.placed=sp.placed; });
+  markDirty(); planDraw();
+});
+
+function planResize(){
+  const r = $('#planWrap').getBoundingClientRect();
+  planCanvas.width = r.width * devicePixelRatio;
+  planCanvas.height = r.height * devicePixelRatio;
+  planCanvas.style.width = r.width+'px';
+  planCanvas.style.height = r.height+'px';
+  planDraw();
+}
+window.addEventListener('resize', ()=>{ planResize(); threeResize(); });
+
+const W2S = (x,y)=>[(x*view.zoom+view.ox)*devicePixelRatio, (y*view.zoom+view.oy)*devicePixelRatio];
+const S2W = (sx,sy)=>[(sx-view.ox)/view.zoom, (sy-view.oy)/view.zoom];
+
+function planFit(){
+  const r = $('#planWrap').getBoundingClientRect();
+  const pts=[];
+  (proj.walls||[]).forEach(w=>{pts.push([w.x1,w.y1],[w.x2,w.y2]);});
+  (proj.rooms||[]).forEach(rm=>{pts.push([rm.x,rm.y],[rm.x+rm.w,rm.y+rm.h]);});
+  if(proj.baseImage){ const b=proj.baseImage; pts.push([b.x,b.y],[b.x+b.w,b.y+b.h]); }
+  (proj.pins||[]).forEach(p=>pts.push([p.x,p.y]));
+  if(!pts.length){ view.zoom=12; view.ox=r.width/2-20*12/2; view.oy=r.height/2-15*12/2; planDraw(); return; }
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  pts.forEach(([x,y])=>{minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);});
+  const w=Math.max(maxX-minX,4), h=Math.max(maxY-minY,4);
+  view.zoom = Math.min((r.width-60)/w, (r.height-60)/h);
+  view.zoom = Math.max(1.5, Math.min(60, view.zoom));
+  view.ox = (r.width - w*view.zoom)/2 - minX*view.zoom;
+  view.oy = (r.height - h*view.zoom)/2 - minY*view.zoom;
+  planDraw();
+}
+$('#zoomIn').addEventListener('click', ()=>zoomAt(1.3));
+$('#zoomOut').addEventListener('click', ()=>zoomAt(1/1.3));
+$('#zoomFit').addEventListener('click', planFit);
+function zoomAt(k, cx, cy){
+  const r=$('#planWrap').getBoundingClientRect();
+  cx=cx??r.width/2; cy=cy??r.height/2;
+  const [wx,wy]=S2W(cx,cy);
+  view.zoom=Math.max(0.5,Math.min(120,view.zoom*k));
+  view.ox=cx-wx*view.zoom; view.oy=cy-wy*view.zoom;
+  planDraw();
+}
+
+/* ---------- drawing ---------- */
+function planDraw(){
+  if(!proj) return;
+  const W=planCanvas.width, H=planCanvas.height, dpr=devicePixelRatio;
+  pctx.clearRect(0,0,W,H);
+  pctx.fillStyle='#0d1118'; pctx.fillRect(0,0,W,H);
+
+  /* grid — 1ft minor, 5ft major */
+  const z=view.zoom*dpr;
+  if(z>4){
+    const [wx0,wy0]=S2W(0,0), [wx1,wy1]=S2W(W/dpr,H/dpr);
+    for(let gx=Math.floor(wx0); gx<=wx1; gx++){
+      pctx.strokeStyle = gx%5===0 ? '#1d2635':'#151d2a';
+      pctx.lineWidth = 1;
+      const [sx]=W2S(gx,0);
+      pctx.beginPath(); pctx.moveTo(sx,0); pctx.lineTo(sx,H); pctx.stroke();
+    }
+    for(let gy=Math.floor(wy0); gy<=wy1; gy++){
+      pctx.strokeStyle = gy%5===0 ? '#1d2635':'#151d2a';
+      const [,sy]=W2S(0,gy);
+      pctx.beginPath(); pctx.moveTo(0,sy); pctx.lineTo(W,sy); pctx.stroke();
+    }
+  }
+
+  /* base image */
+  if(proj.baseImage){
+    const b=proj.baseImage;
+    const img=baseImgCache[b.fileId];
+    if(img && img.complete){
+      pctx.globalAlpha=(b.opacity??70)/100;
+      const [sx,sy]=W2S(b.x,b.y);
+      pctx.drawImage(img, sx, sy, b.w*z, b.h*z);
+      pctx.globalAlpha=1;
+    } else if(!img){ loadBaseImage(); }
+  }
+
+  /* rooms */
+  (proj.rooms||[]).forEach(rm=>{
+    const [sx,sy]=W2S(rm.x,rm.y);
+    pctx.fillStyle='rgba(77,163,255,0.08)';
+    pctx.strokeStyle='#3a577e'; pctx.lineWidth=1.5*dpr;
+    pctx.fillRect(sx,sy,rm.w*z,rm.h*z); pctx.strokeRect(sx,sy,rm.w*z,rm.h*z);
+    pctx.fillStyle='#9db8d8'; pctx.font=`${11*dpr}px sans-serif`; pctx.textAlign='center';
+    pctx.fillText(`${rm.name||'Room'} · ${fmtLen(rm.w)} × ${fmtLen(rm.h)}`, sx+rm.w*z/2, sy+rm.h*z/2);
+  });
+
+  /* walls */
+  (proj.walls||[]).forEach(w=>{
+    const [x1,y1]=W2S(w.x1,w.y1), [x2,y2]=W2S(w.x2,w.y2);
+    pctx.strokeStyle='#e8edf5'; pctx.lineWidth=Math.max(2,0.4*z); pctx.lineCap='round';
+    pctx.beginPath(); pctx.moveTo(x1,y1); pctx.lineTo(x2,y2); pctx.stroke();
+    const len=Math.hypot(w.x2-w.x1,w.y2-w.y1);
+    if(len>1 && z>5){
+      pctx.fillStyle='#8fa0b8'; pctx.font=`${10*dpr}px sans-serif`; pctx.textAlign='center';
+      pctx.fillText(fmtLen(len), (x1+x2)/2, (y1+y2)/2 - 6*dpr);
+    }
+  });
+
+  /* dimensions */
+  (proj.dims||[]).forEach(d=>{
+    const [x1,y1]=W2S(d.x1,d.y1), [x2,y2]=W2S(d.x2,d.y2);
+    pctx.strokeStyle='#39c98e'; pctx.lineWidth=1.2*dpr;
+    pctx.beginPath(); pctx.moveTo(x1,y1); pctx.lineTo(x2,y2); pctx.stroke();
+    drawTick(x1,y1,x2,y2); drawTick(x2,y2,x1,y1);
+    pctx.fillStyle='#39c98e'; pctx.font=`bold ${11*dpr}px sans-serif`; pctx.textAlign='center';
+    pctx.fillText(fmtLen(Math.hypot(d.x2-d.x1,d.y2-d.y1)), (x1+x2)/2, (y1+y2)/2 - 5*dpr);
+  });
+  function drawTick(x,y,x2,y2){
+    const a=Math.atan2(y2-y,x2-x)+Math.PI/2, t=5*dpr;
+    pctx.beginPath(); pctx.moveTo(x-Math.cos(a)*t,y-Math.sin(a)*t); pctx.lineTo(x+Math.cos(a)*t,y+Math.sin(a)*t); pctx.stroke();
+  }
+
+  /* product footprints */
+  (proj.products||[]).forEach(p=>{
+    if(!p.placed) return;
+    const wft=(p.w||24)/12, dft=(p.d||24)/12;
+    const [sx,sy]=W2S(p.placed.x,p.placed.y);
+    pctx.save();
+    pctx.translate(sx,sy); pctx.rotate((p.placed.rot||0)*Math.PI/180);
+    pctx.fillStyle='rgba(255,184,77,.18)'; pctx.strokeStyle='#ffb84d'; pctx.lineWidth=1.5*dpr;
+    pctx.fillRect(-wft*z/2,-dft*z/2,wft*z,dft*z); pctx.strokeRect(-wft*z/2,-dft*z/2,wft*z,dft*z);
+    pctx.fillStyle='#ffd9a0'; pctx.font=`${9.5*dpr}px sans-serif`; pctx.textAlign='center';
+    pctx.fillText(p.name.slice(0,18), 0, 3*dpr);
+    pctx.restore();
+  });
+
+  /* labels */
+  (proj.labels||[]).forEach(l=>{
+    const [sx,sy]=W2S(l.x,l.y);
+    pctx.fillStyle='#e8edf5'; pctx.font=`bold ${12*dpr}px sans-serif`; pctx.textAlign='center';
+    pctx.fillText(l.text, sx, sy);
+  });
+
+  /* pins */
+  (proj.pins||[]).forEach(p=>{
+    const [sx,sy]=W2S(p.x,p.y);
+    pctx.beginPath(); pctx.arc(sx,sy,9*dpr,0,7);
+    pctx.fillStyle='#ff6b6b'; pctx.fill();
+    pctx.lineWidth=2*dpr; pctx.strokeStyle='#fff'; pctx.stroke();
+    pctx.fillStyle='#fff'; pctx.font=`bold ${10*dpr}px sans-serif`; pctx.textAlign='center';
+    pctx.fillText(String((p.photoIds||[]).length||''), sx, sy+3.5*dpr);
+    pctx.fillStyle='#ffd0d0'; pctx.font=`${10.5*dpr}px sans-serif`;
+    pctx.fillText(p.name||'pin', sx, sy-13*dpr);
+  });
+
+  /* in-progress */
+  if(drawing){
+    const [x1,y1]=W2S(drawing.x1,drawing.y1), [x2,y2]=W2S(drawing.x2,drawing.y2);
+    pctx.strokeStyle= planTool==='calib' ? '#ffb84d' : '#4da3ff';
+    pctx.setLineDash([6*dpr,4*dpr]); pctx.lineWidth=2*dpr;
+    if(planTool==='room') pctx.strokeRect(x1,y1,x2-x1,y2-y1);
+    else { pctx.beginPath(); pctx.moveTo(x1,y1); pctx.lineTo(x2,y2); pctx.stroke(); }
+    pctx.setLineDash([]);
+    const len=Math.hypot(drawing.x2-drawing.x1,drawing.y2-drawing.y1);
+    pctx.fillStyle='#4da3ff'; pctx.font=`bold ${12*dpr}px sans-serif`; pctx.textAlign='center';
+    if(planTool==='room') pctx.fillText(`${fmtLen(Math.abs(drawing.x2-drawing.x1))} × ${fmtLen(Math.abs(drawing.y2-drawing.y1))}`,(x1+x2)/2,(y1+y2)/2);
+    else pctx.fillText(fmtLen(len),(x1+x2)/2,(y1+y2)/2-8*dpr);
+  }
+}
+async function loadBaseImage(){
+  const b=proj.baseImage; if(!b) return;
+  if(baseImgCache[b.fileId]) return;
+  const url=await fileURL(b.fileId); if(!url) return;
+  const img=new Image(); img.onload=()=>planDraw(); img.src=url;
+  baseImgCache[b.fileId]=img;
+}
+
+/* ---------- snapping ---------- */
+function snapPt(x,y){
+  /* snap to existing wall endpoints first, then 0.5 ft grid */
+  let best=null,bd=0.6;
+  (proj.walls||[]).forEach(w=>{
+    [[w.x1,w.y1],[w.x2,w.y2]].forEach(([px,py])=>{
+      const d=Math.hypot(px-x,py-y); if(d<bd){bd=d;best=[px,py];}
+    });
+  });
+  if(best) return best;
+  return [Math.round(x*2)/2, Math.round(y*2)/2];
+}
+function orthoSnap(x1,y1,x2,y2){
+  const dx=x2-x1, dy=y2-y1;
+  if(Math.abs(dx)>Math.abs(dy)*6) return [x2,y1];
+  if(Math.abs(dy)>Math.abs(dx)*6) return [x1,y2];
+  return [x2,y2];
+}
+
+/* ---------- tools ---------- */
+$$('#planTools .tool[data-tool]').forEach(t=>t.addEventListener('click', ()=>{
+  $$('#planTools .tool[data-tool]').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  planTool=t.dataset.tool;
+  const hints={
+    select:'Drag empty space to pan · drag pins/products to move · tap a pin to open it.',
+    wall:'Drag to draw a wall. Snaps to grid & endpoints. Lengths shown live.',
+    room:'Drag a rectangle to outline a room. You will be asked for its name.',
+    dim:'Drag between two points to add a dimension line.',
+    pin:'Tap anywhere to drop a pin — attach photos & renovation options to it.',
+    label:'Tap to place a text label.',
+    calib:'Have an imported plan? Drag along a known length (a wall, a door) then enter its real size to scale everything.',
+    erase:'Tap a wall / room / dimension / label / pin / product to delete it.'
+  };
+  $('#planStatus').textContent=hints[planTool]||'';
+}));
+
+/* ---------- pointer handling (mouse + touch + pinch) ---------- */
+const pointers = new Map();
+let pinchStart=null, panStart=null, downPt=null, moved=false;
+
+planCanvas.addEventListener('pointerdown', e=>{
+  planCanvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, {x:e.offsetX, y:e.offsetY});
+  if(pointers.size===2){
+    const [a,b]=[...pointers.values()];
+    pinchStart={d:Math.hypot(a.x-b.x,a.y-b.y), zoom:view.zoom, cx:(a.x+b.x)/2, cy:(a.y+b.y)/2, ox:view.ox, oy:view.oy};
+    drawing=null; planDraw(); return;
+  }
+  moved=false;
+  const [wx,wy]=S2W(e.offsetX,e.offsetY);
+  downPt={sx:e.offsetX, sy:e.offsetY, wx, wy};
+
+  if(planTool==='select'){
+    dragTarget = hitTest(wx,wy);
+    if(!dragTarget) panStart={ox:view.ox, oy:view.oy};
+  } else if(['wall','room','dim','calib'].includes(planTool)){
+    const [sx1,sy1] = planTool==='calib' ? [wx,wy] : snapPt(wx,wy);
+    drawing={x1:sx1,y1:sy1,x2:sx1,y2:sy1};
+  }
+});
+planCanvas.addEventListener('pointermove', e=>{
+  if(!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+  if(pointers.size===2 && pinchStart){
+    const [a,b]=[...pointers.values()];
+    const d=Math.hypot(a.x-b.x,a.y-b.y);
+    const k=d/pinchStart.d;
+    const cx=(a.x+b.x)/2, cy=(a.y+b.y)/2;
+    view.zoom=Math.max(0.5,Math.min(120,pinchStart.zoom*k));
+    view.ox=cx-((pinchStart.cx-pinchStart.ox)/pinchStart.zoom)*view.zoom;
+    view.oy=cy-((pinchStart.cy-pinchStart.oy)/pinchStart.zoom)*view.zoom;
+    planDraw(); return;
+  }
+  if(!downPt) return;
+  if(Math.hypot(e.offsetX-downPt.sx,e.offsetY-downPt.sy)>4) moved=true;
+  const [wx,wy]=S2W(e.offsetX,e.offsetY);
+
+  if(panStart){ view.ox=panStart.ox+(e.offsetX-downPt.sx); view.oy=panStart.oy+(e.offsetY-downPt.sy); planDraw(); return; }
+  if(dragTarget){
+    pushUndoOnce();
+    if(dragTarget.kind==='pin'){ dragTarget.ref.x=wx; dragTarget.ref.y=wy; }
+    if(dragTarget.kind==='product'){ dragTarget.ref.placed.x=wx; dragTarget.ref.placed.y=wy; }
+    if(dragTarget.kind==='image'){ proj.baseImage.x=wx-dragTarget.dx; proj.baseImage.y=wy-dragTarget.dy; }
+    if(dragTarget.kind==='label'){ dragTarget.ref.x=wx; dragTarget.ref.y=wy; }
+    markDirty(); planDraw(); return;
+  }
+  if(drawing){
+    if(planTool==='wall'||planTool==='dim'){
+      let [x2,y2]= planTool==='wall' ? snapPt(wx,wy) : [wx,wy];
+      [x2,y2]=orthoSnap(drawing.x1,drawing.y1,x2,y2);
+      drawing.x2=x2; drawing.y2=y2;
+    } else { drawing.x2=wx; drawing.y2=wy; }
+    planDraw();
+  }
+});
+let undoPushed=false;
+function pushUndoOnce(){ if(!undoPushed){ pushUndo(); undoPushed=true; } }
+
+planCanvas.addEventListener('pointerup', e=>{
+  pointers.delete(e.pointerId);
+  if(pointers.size<2) pinchStart=null;
+  undoPushed=false;
+  const wasPan=panStart; panStart=null;
+  const wasDrag=dragTarget; dragTarget=null;
+  if(!downPt) return;
+  const [wx,wy]=S2W(e.offsetX,e.offsetY);
+  const dp=downPt; downPt=null;
+
+  /* click (no movement) actions */
+  if(!moved){
+    drawing=null;
+    if(planTool==='select'){
+      const hit=hitTest(wx,wy);
+      if(hit&&hit.kind==='pin') openPin(hit.ref.id);
+      else if(hit&&hit.kind==='product'){
+        const p=hit.ref;
+        if(confirm(`"${p.name}" — rotate 45°? (Cancel = leave as is)`)){ pushUndo(); p.placed.rot=((p.placed.rot||0)+45)%360; markDirty(); planDraw(); }
+      }
+    }
+    else if(planTool==='pin'){
+      pushUndo();
+      const pin={id:uid(), x:wx, y:wy, name:'', notes:'', photoIds:[], options:[]};
+      proj.pins.push(pin); markDirty(); planDraw(); openPin(pin.id);
+    }
+    else if(planTool==='label'){
+      const text=prompt('Label text:'); if(text){ pushUndo(); proj.labels.push({x:wx,y:wy,text}); markDirty(); planDraw(); }
+    }
+    else if(planTool==='erase'){ eraseAt(wx,wy); }
+    planDraw(); return;
+  }
+
+  /* drag-complete actions */
+  if(drawing){
+    const d=drawing; drawing=null;
+    const len=Math.hypot(d.x2-d.x1,d.y2-d.y1);
+    if(len<0.4){ planDraw(); return; }
+    if(planTool==='wall'){ pushUndo(); proj.walls.push({...d}); markDirty(); }
+    else if(planTool==='dim'){ pushUndo(); proj.dims.push({...d}); markDirty(); }
+    else if(planTool==='room'){
+      pushUndo();
+      const name=prompt('Room name:', 'Room')||'Room';
+      proj.rooms.push({x:Math.min(d.x1,d.x2), y:Math.min(d.y1,d.y2), w:Math.abs(d.x2-d.x1), h:Math.abs(d.y2-d.y1), name});
+      markDirty();
+    }
+    else if(planTool==='calib'){
+      const real=parseFloat(prompt(`That line is currently ${fmtLen(len)}.\nEnter its REAL length in feet (e.g. 6.67 for 6'8"):`));
+      if(real>0 && proj.baseImage){
+        pushUndo();
+        const k=real/len, b=proj.baseImage;
+        /* scale image about the drawn line's start point */
+        b.w*=k; b.h*=k;
+        b.x = d.x1 + (b.x-d.x1)*k;
+        b.y = d.y1 + (b.y-d.y1)*k;
+        markDirty(); toast('Plan image rescaled ✓ — now trace walls over it');
+      } else if(real>0){ toast('Import a plan image first, then calibrate it.'); }
+    }
+  }
+  planDraw();
+});
+planCanvas.addEventListener('wheel', e=>{ e.preventDefault(); zoomAt(e.deltaY<0?1.15:1/1.15, e.offsetX, e.offsetY); }, {passive:false});
+
+function hitTest(wx,wy){
+  const tol=10/view.zoom;
+  for(const p of [...proj.pins].reverse()){
+    if(Math.hypot(p.x-wx,p.y-wy)<tol) return {kind:'pin', ref:p};
+  }
+  for(const p of [...proj.products].reverse()){
+    if(!p.placed) continue;
+    const wft=(p.w||24)/12/2, dft=(p.d||24)/12/2;
+    if(Math.abs(wx-p.placed.x)<wft+tol/2 && Math.abs(wy-p.placed.y)<dft+tol/2) return {kind:'product', ref:p};
+  }
+  for(const l of [...(proj.labels||[])].reverse()){
+    if(Math.hypot(l.x-wx,l.y-wy)<tol*1.5) return {kind:'label', ref:l};
+  }
+  if(proj.baseImage){
+    const b=proj.baseImage;
+    if(wx>b.x&&wx<b.x+b.w&&wy>b.y&&wy<b.y+b.h) return {kind:'image', dx:wx-b.x, dy:wy-b.y};
+  }
+  return null;
+}
+function distToSeg(px,py,x1,y1,x2,y2){
+  const dx=x2-x1,dy=y2-y1,L2=dx*dx+dy*dy;
+  let t=L2? ((px-x1)*dx+(py-y1)*dy)/L2 : 0; t=Math.max(0,Math.min(1,t));
+  return Math.hypot(px-(x1+t*dx), py-(y1+t*dy));
+}
+function eraseAt(wx,wy){
+  const tol=8/view.zoom;
+  const tryDel=(arr,fn)=>{ const i=arr.findIndex(fn); if(i>=0){ pushUndo(); arr.splice(i,1); markDirty(); planDraw(); return true;} return false; };
+  if(tryDel(proj.pins, p=>Math.hypot(p.x-wx,p.y-wy)<tol*1.5)) return;
+  if(tryDel(proj.labels, l=>Math.hypot(l.x-wx,l.y-wy)<tol*2)) return;
+  if(tryDel(proj.dims, d=>distToSeg(wx,wy,d.x1,d.y1,d.x2,d.y2)<tol)) return;
+  if(tryDel(proj.walls, w=>distToSeg(wx,wy,w.x1,w.y1,w.x2,w.y2)<tol)) return;
+  const pr=proj.products.find(p=>p.placed&&Math.abs(wx-p.placed.x)<(p.w||24)/24+tol&&Math.abs(wy-p.placed.y)<(p.d||24)/24+tol);
+  if(pr){ pushUndo(); pr.placed=null; markDirty(); planDraw(); return; }
+  if(tryDel(proj.rooms, r=>wx>r.x&&wx<r.x+r.w&&wy>r.y&&wy<r.y+r.h)) return;
+  toast('Nothing there to erase');
+}
+
+/* ---------- import plan (image or PDF) ---------- */
+$('#btnImportPlan').addEventListener('click', ()=>$('#filePlan').click());
+$('#filePlan').addEventListener('change', async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  toast('Importing plan…');
+  try{
+    let blob=f;
+    if(f.type==='application/pdf' || /\.pdf$/i.test(f.name)){
+      blob = await pdfToImage(f);
+      if(!blob){ toast('Could not read that PDF'); e.target.value=''; return; }
+    } else {
+      blob = await compressImage(f, 2200, 0.9);
+    }
+    const fileId = await storeFile(blob, 'image/jpeg', f.name);
+    const url = await fileURL(fileId);
+    const img = new Image();
+    img.onload = ()=>{
+      pushUndo();
+      const wFt = 40;                                  // assume 40ft wide until calibrated
+      proj.baseImage = {fileId, x:0, y:0, w:wFt, h:wFt*img.height/img.width, opacity:70};
+      baseImgCache[fileId]=img;
+      markDirty(); planFit();
+      $('#imgOpacityWrap').style.display='flex';
+      toast('Plan imported — use 🎯 Calibrate to set its real scale');
+      $('#planStatus').textContent='Now: tap 🎯 Calibrate, drag along a known dimension on the plan, and enter its real length.';
+    };
+    img.src=url;
+  }catch(err){ console.error(err); toast('Import failed'); }
+  e.target.value='';
+});
+async function pdfToImage(file){
+  try{
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+    const page = await pdf.getPage(1);
+    const vp = page.getViewport({scale: 2.5});
+    const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height;
+    await page.render({canvasContext:c.getContext('2d'), viewport:vp}).promise;
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));
+  }catch(e){ console.error('pdf',e); return null; }
+}
+$('#imgOpacity').addEventListener('input', e=>{ if(proj.baseImage){ proj.baseImage.opacity=+e.target.value; markDirty(); planDraw(); }});
+$('#btnRemoveBase').addEventListener('click', ()=>{
+  if(!proj.baseImage) return;
+  if(confirm('Remove the imported plan image? (Your drawn walls stay.)')){
+    pushUndo(); proj.baseImage=null; markDirty(); planDraw();
+    $('#imgOpacityWrap').style.display='none';
+  }
+});
+
+/* ---------- export plan PNG ---------- */
+$('#btnExportPNG').addEventListener('click', ()=>{
+  const a=document.createElement('a');
+  a.href=planCanvas.toDataURL('image/png');
+  a.download=(proj.name||'plan')+'-floorplan.png';
+  a.click(); toast('Floor plan PNG downloaded');
+});
+
+/* ======== js3_photos.js ======== */
+/* ============ PINS ============ */
+let curPinId=null;
+function pin(){ return proj.pins.find(p=>p.id===curPinId); }
+async function openPin(id){
+  curPinId=id; const p=pin(); if(!p) return;
+  $('#pinTitle').textContent = p.name || 'New pin';
+  $('#pinName').value = p.name||'';
+  $('#pinNotes').value = p.notes||'';
+  await renderPinPhotos();
+  renderPinOptions();
+  openModal('pinModal');
+}
+$('#pinName').addEventListener('input', e=>{ const p=pin(); if(p){ p.name=e.target.value; $('#pinTitle').textContent=p.name||'New pin'; markDirty(); planDraw(); }});
+$('#pinNotes').addEventListener('input', e=>{ const p=pin(); if(p){ p.notes=e.target.value; markDirty(); }});
+$('#btnDeletePin').addEventListener('click', ()=>{
+  if(!confirm('Delete this pin?')) return;
+  pushUndo();
+  proj.pins = proj.pins.filter(p=>p.id!==curPinId);
+  markDirty(); planDraw(); closeModal('pinModal');
+});
+async function renderPinPhotos(){
+  const p=pin(); if(!p) return;
+  const g=$('#pinPhotoGrid'); g.innerHTML='';
+  for(const phId of (p.photoIds||[])){
+    const ph=proj.photos.find(x=>x.id===phId); if(!ph) continue;
+    const url=await fileURL(ph.fileId);
+    const cell=document.createElement('div'); cell.className='photocell';
+    cell.innerHTML = ph.kind==='video' ? `<video src="${url}" muted></video><div class="tag">▶ video</div>`
+      : `<img src="${url}"><div class="tag">${esc(ph.caption||'')}</div>`;
+    cell.addEventListener('click', ()=>openPhoto(ph.id));
+    g.appendChild(cell);
+  }
+  if(!(p.photoIds||[]).length) g.innerHTML='<div class="empty" style="grid-column:1/-1">No photos attached yet.</div>';
+}
+$('#btnPinCamera').addEventListener('click', ()=>{ cameraTargetPin=curPinId; $('#fileCamera').click(); });
+$('#btnPinAttach').addEventListener('click', async ()=>{
+  const p=pin(); const g=$('#attachGrid'); g.innerHTML='';
+  for(const ph of proj.photos){
+    const url=await fileURL(ph.fileId);
+    const cell=document.createElement('div'); cell.className='photocell';
+    const attached=(p.photoIds||[]).includes(ph.id);
+    cell.style.outline=attached?'3px solid var(--accent2)':'none';
+    cell.innerHTML = ph.kind==='video' ? `<video src="${url}" muted></video><div class="tag">▶</div>` : `<img src="${url}">`;
+    cell.addEventListener('click', ()=>{
+      const i=(p.photoIds=p.photoIds||[]).indexOf(ph.id);
+      if(i>=0){ p.photoIds.splice(i,1); cell.style.outline='none'; }
+      else { p.photoIds.push(ph.id); cell.style.outline='3px solid var(--accent2)'; }
+      markDirty(); planDraw();
+    });
+    g.appendChild(cell);
+  }
+  if(!proj.photos.length) g.innerHTML='<div class="empty" style="grid-column:1/-1">No photos in the library yet — add some in the Photos tab.</div>';
+  openModal('attachModal');
+});
+document.querySelector('#attachModal [data-close]').addEventListener('click', renderPinPhotos);
+
+/* renovation options on a pin */
+function renderPinOptions(){
+  const p=pin(); const holder=$('#pinOptions'); holder.innerHTML='';
+  (p.options||[]).forEach(opt=>{
+    const div=document.createElement('div'); div.className='card'; div.style.marginBottom='8px';
+    div.innerHTML=`<b>${esc(opt.title)}</b>
+      <textarea data-oid="${opt.id}" placeholder="Describe this option… materials, layout, budget notes">${esc(opt.desc||'')}</textarea>
+      <div class="row" style="margin-top:6px">
+        <button class="btn secondary" data-vis="${opt.id}">✨ Visualize this</button>
+        <button class="btn danger" data-delopt="${opt.id}">✕</button>
+      </div>`;
+    holder.appendChild(div);
+  });
+  holder.querySelectorAll('textarea[data-oid]').forEach(t=>t.addEventListener('input', e=>{
+    const o=p.options.find(x=>x.id===t.dataset.oid); if(o){o.desc=t.value; markDirty();}
+  }));
+  holder.querySelectorAll('[data-delopt]').forEach(b=>b.addEventListener('click', ()=>{
+    p.options=p.options.filter(x=>x.id!==b.dataset.delopt); markDirty(); renderPinOptions();
+  }));
+  holder.querySelectorAll('[data-vis]').forEach(b=>b.addEventListener('click', ()=>{
+    const o=p.options.find(x=>x.id===b.dataset.vis);
+    closeModal('pinModal');
+    $$('#tabbar .tab').find(t=>t.dataset.view==='ideas').click();
+    refreshIdeaSpaces();
+    $('#ideaSpace').value=p.id;
+    $('#ideaExisting').value=p.notes||'';
+    $('#ideaChange').value=(o.title+': '+(o.desc||'')).trim();
+    toast('Describe any extra details, then Generate');
+  }));
+}
+$('#btnAddOpt').addEventListener('click', ()=>{
+  const t=$('#newOptTitle').value.trim(); if(!t) return;
+  const p=pin(); (p.options=p.options||[]).push({id:uid(), title:t, desc:'', renderIds:[]});
+  $('#newOptTitle').value=''; markDirty(); renderPinOptions();
+});
+
+/* ============ PHOTOS LIBRARY ============ */
+let cameraTargetPin=null;
+$('#btnCamera').addEventListener('click', ()=>{ cameraTargetPin=null; $('#fileCamera').click(); });
+$('#btnUploadMedia').addEventListener('click', ()=>$('#fileMedia').click());
+$('#fileCamera').addEventListener('change', e=>handleMediaFiles(e.target.files, cameraTargetPin));
+$('#fileMedia').addEventListener('change', e=>handleMediaFiles(e.target.files, null));
+
+async function handleMediaFiles(files, pinId){
+  if(!files||!files.length) return;
+  toast(`Adding ${files.length} file(s)…`);
+  for(const f of files){
+    const isVideo=f.type.startsWith('video');
+    let blob=f;
+    if(!isVideo) blob=await compressImage(f);
+    if(isVideo && f.size> 60*1024*1024){ toast(`"${f.name}" is over 60 MB — skipped (trim it first)`); continue; }
+    const fileId=await storeFile(blob, isVideo?f.type:'image/jpeg', f.name);
+    const ph={id:uid(), fileId, kind:isVideo?'video':'image', caption:'', pin:pinId||null,
+      measure:{calib:null, lines:[]}, ts:Date.now()};
+    proj.photos.push(ph);
+    if(pinId){ const p=proj.pins.find(x=>x.id===pinId); if(p) (p.photoIds=p.photoIds||[]).push(ph.id); }
+  }
+  markDirty(); renderPhotoGrid();
+  if(pinId) renderPinPhotos();
+  $('#fileCamera').value=''; $('#fileMedia').value='';
+  toast('Added ✓ — tap a photo to measure or caption it');
+}
+
+async function renderPhotoGrid(){
+  const g=$('#photoGrid'); g.innerHTML='';
+  $('#photosEmpty').style.display = proj.photos.length?'none':'block';
+  for(const ph of [...proj.photos].reverse()){
+    const url=await fileURL(ph.fileId);
+    const cell=document.createElement('div'); cell.className='photocell';
+    cell.innerHTML = ph.kind==='video'
+      ? `<video src="${url}" muted playsinline></video><div class="tag">▶ ${esc(ph.caption||'video')}</div>`
+      : `<img src="${url}" loading="lazy"><div class="tag">${esc(ph.caption||'')}</div>`;
+    cell.addEventListener('click', ()=>openPhoto(ph.id));
+    g.appendChild(cell);
+  }
+}
+
+/* ============ PHOTO VIEWER + MEASURE ============ */
+const phCanvas=$('#photoCanvas'); const phctx=phCanvas.getContext('2d');
+let curPhotoId=null, phImg=null, phMode=null, phLine=null, phVideoEl=null;
+function photo(){ return proj.photos.find(p=>p.id===curPhotoId); }
+
+async function openPhoto(id){
+  curPhotoId=id; const ph=photo(); if(!ph) return;
+  phMode=null; phLine=null;
+  $('#photoModalTitle').textContent = ph.caption || (ph.kind==='video'?'Video':'Photo');
+  $('#photoCaption').value=ph.caption||'';
+  const sel=$('#photoPinSelect');
+  sel.innerHTML='<option value="">— none —</option>'+proj.pins.map(p=>`<option value="${p.id}">${esc(p.name||'pin')}</option>`).join('');
+  const owner=proj.pins.find(p=>(p.photoIds||[]).includes(id));
+  sel.value=owner?owner.id:'';
+  const url=await fileURL(ph.fileId);
+  $('#photoMeasureHint').style.display = ph.kind==='video'?'none':'block';
+  $('#btnPhotoCalib').style.display=$('#btnPhotoMeasure').style.display=$('#btnPhotoClearM').style.display= ph.kind==='video'?'none':'inline-block';
+  if(ph.kind==='video'){
+    phImg=null;
+    if(!phVideoEl){ phVideoEl=document.createElement('video'); phVideoEl.controls=true; phVideoEl.playsInline=true;
+      phVideoEl.style.cssText='width:100%;border-radius:10px;border:1px solid var(--line)';
+      phCanvas.parentNode.appendChild(phVideoEl); }
+    phVideoEl.src=url; phVideoEl.style.display='block'; phCanvas.style.display='none';
+  } else {
+    if(phVideoEl) phVideoEl.style.display='none';
+    phCanvas.style.display='block';
+    phImg=new Image();
+    phImg.onload=()=>phDraw();
+    phImg.src=url;
+  }
+  openModal('photoModal');
+}
+function phDraw(){
+  if(!phImg) return;
+  const ph=photo();
+  const maxW=Math.min(860, phCanvas.parentNode.clientWidth||600);
+  const k=maxW/phImg.width;
+  phCanvas.width=phImg.width*k; phCanvas.height=phImg.height*k;
+  phctx.drawImage(phImg,0,0,phCanvas.width,phCanvas.height);
+  const m=ph.measure||{};
+  const drawL=(L,color,label)=>{
+    phctx.strokeStyle=color; phctx.lineWidth=3; phctx.lineCap='round';
+    phctx.beginPath(); phctx.moveTo(L.x1*k,L.y1*k); phctx.lineTo(L.x2*k,L.y2*k); phctx.stroke();
+    phctx.fillStyle=color; phctx.font='bold 14px sans-serif'; phctx.textAlign='center';
+    const tx=(L.x1+L.x2)/2*k, ty=(L.y1+L.y2)/2*k-8;
+    phctx.strokeStyle='rgba(0,0,0,.7)'; phctx.lineWidth=4; phctx.strokeText(label,tx,ty);
+    phctx.fillText(label,tx,ty);
+  };
+  if(m.calib) drawL(m.calib,'#ffb84d','REF '+fmtLen(m.calib.len));
+  (m.lines||[]).forEach(L=>{
+    let label='?';
+    if(m.calib){
+      const refPx=Math.hypot(m.calib.x2-m.calib.x1,m.calib.y2-m.calib.y1);
+      const px=Math.hypot(L.x2-L.x1,L.y2-L.y1);
+      label=fmtLen(px/refPx*m.calib.len);
+    }
+    drawL(L,'#39c98e',label);
+  });
+  if(phLine) drawL(phLine, phMode==='calib'?'#ffb84d':'#4da3ff','…');
+}
+$('#btnPhotoCalib').addEventListener('click', ()=>{ phMode='calib'; toast('Drag along something with a known size'); });
+$('#btnPhotoMeasure').addEventListener('click', ()=>{
+  if(!photo().measure.calib){ toast('Set a reference first'); return; }
+  phMode='measure'; toast('Drag to measure');
+});
+$('#btnPhotoClearM').addEventListener('click', ()=>{ const ph=photo(); ph.measure={calib:null,lines:[]}; markDirty(); phDraw(); });
+function phPos(e){
+  const r=phCanvas.getBoundingClientRect();
+  const k=phCanvas.width/r.width;
+  return [(e.clientX-r.left)*k*(phImg.width/phCanvas.width), (e.clientY-r.top)*k*(phImg.height/phCanvas.height)];
+}
+phCanvas.addEventListener('pointerdown', e=>{
+  if(!phMode||!phImg) return;
+  phCanvas.setPointerCapture(e.pointerId);
+  const [x,y]=phPos(e); phLine={x1:x,y1:y,x2:x,y2:y};
+});
+phCanvas.addEventListener('pointermove', e=>{ if(phLine){ const [x,y]=phPos(e); phLine.x2=x; phLine.y2=y; phDraw(); }});
+phCanvas.addEventListener('pointerup', ()=>{
+  if(!phLine) return;
+  const L=phLine; phLine=null;
+  if(Math.hypot(L.x2-L.x1,L.y2-L.y1)<8){ phDraw(); return; }
+  const ph=photo();
+  if(phMode==='calib'){
+    const inches=parseFloat(prompt('Real length of that reference, in INCHES (door height = 80, counter height = 36):'));
+    if(inches>0){ ph.measure.calib={...L, len:inches/12}; markDirty(); toast('Reference set — now Measure'); phMode='measure'; }
+  } else {
+    (ph.measure.lines=ph.measure.lines||[]).push(L); markDirty();
+  }
+  phDraw();
+});
+$('#photoCaption').addEventListener('input', e=>{ const ph=photo(); if(ph){ph.caption=e.target.value; markDirty();} });
+$('#photoPinSelect').addEventListener('change', e=>{
+  const ph=photo();
+  proj.pins.forEach(p=>{ p.photoIds=(p.photoIds||[]).filter(x=>x!==ph.id); });
+  if(e.target.value){ const p=proj.pins.find(x=>x.id===e.target.value); if(p) (p.photoIds=p.photoIds||[]).push(ph.id); }
+  markDirty(); planDraw();
+});
+$('#btnDeletePhoto').addEventListener('click', async ()=>{
+  if(!confirm('Delete this photo/video?')) return;
+  const ph=photo();
+  proj.pins.forEach(p=>{ p.photoIds=(p.photoIds||[]).filter(x=>x!==ph.id); });
+  proj.photos=proj.photos.filter(x=>x.id!==ph.id);
+  await idb.del('files', ph.fileId);
+  markDirty(); renderPhotoGrid(); planDraw(); closeModal('photoModal');
+});
+$('#btnPhotoDone').addEventListener('click', ()=>{ closeModal('photoModal'); renderPhotoGrid(); renderPinPhotos(); });
+
+/* ======== js4_3d_map.js ======== */
+/* ============ 3D VIEW ============ */
+let renderer, scene, camera, orthoCam, usingOrtho=false;
+let orbit={theta:Math.PI/4, phi:1.05, dist:60, target:null};
+let threeInited=false, modelCenter={x:0,z:0,r:30};
+
+function initThree(){
+  if(threeInited) return;
+  if(typeof THREE==='undefined'){ return; }
+  threeInited=true;
+  orbit.target=new THREE.Vector3(0,4,0);
+  renderer=new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+  renderer.setPixelRatio(devicePixelRatio);
+  $('#threeCanvasHolder').appendChild(renderer.domElement);
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x0d1118);
+  camera=new THREE.PerspectiveCamera(55,1,0.1,3000);
+  orthoCam=new THREE.OrthographicCamera(-30,30,20,-20,0.1,3000);
+  const amb=new THREE.AmbientLight(0xffffff,0.55); scene.add(amb);
+  const sun=new THREE.DirectionalLight(0xfff2dd,0.9); sun.position.set(60,90,40); scene.add(sun);
+  const sun2=new THREE.DirectionalLight(0x99bbff,0.3); sun2.position.set(-50,40,-60); scene.add(sun2);
+  threeResize();
+  bindOrbit();
+  animate();
+}
+function threeResize(){
+  if(!renderer) return;
+  const r=$('#threeWrap').getBoundingClientRect();
+  if(r.width<10) return;
+  renderer.setSize(r.width, r.height);
+  camera.aspect=r.width/r.height; camera.updateProjectionMatrix();
+  const a=r.width/r.height, s=modelCenter.r*1.4;
+  orthoCam.left=-s*a; orthoCam.right=s*a; orthoCam.top=s; orthoCam.bottom=-s;
+  orthoCam.updateProjectionMatrix();
+}
+let modelGroup=null;
+function build3D(){
+  if(!proj) return;
+  initThree();
+  if(!renderer){ if(activeView==='3d') toast('3D engine could not load — check your connection and reload'); return; }
+  if(modelGroup) scene.remove(modelGroup);
+  modelGroup=new THREE.Group();
+  const H=proj.wallHeight||8;
+
+  /* ground */
+  const gnd=new THREE.Mesh(new THREE.PlaneGeometry(600,600),
+    new THREE.MeshLambertMaterial({color:0x1c2a1e}));
+  gnd.rotation.x=-Math.PI/2; gnd.position.y=-0.05; modelGroup.add(gnd);
+
+  const wallMat=new THREE.MeshLambertMaterial({color:0xe8e2d5});
+  let minX=1e9,minZ=1e9,maxX=-1e9,maxZ=-1e9,has=false;
+  (proj.walls||[]).forEach(w=>{
+    const len=Math.hypot(w.x2-w.x1,w.y2-w.y1); if(len<0.1) return;
+    has=true;
+    const geo=new THREE.BoxGeometry(len,H,0.45);
+    const m=new THREE.Mesh(geo,wallMat);
+    m.position.set((w.x1+w.x2)/2, H/2, (w.y1+w.y2)/2);
+    m.rotation.y=-Math.atan2(w.y2-w.y1, w.x2-w.x1);
+    modelGroup.add(m);
+    minX=Math.min(minX,w.x1,w.x2); maxX=Math.max(maxX,w.x1,w.x2);
+    minZ=Math.min(minZ,w.y1,w.y2); maxZ=Math.max(maxZ,w.y1,w.y2);
+  });
+  (proj.rooms||[]).forEach(rm=>{
+    has=true;
+    const fl=new THREE.Mesh(new THREE.PlaneGeometry(rm.w,rm.h),
+      new THREE.MeshLambertMaterial({color:0x8a7a5c}));
+    fl.rotation.x=-Math.PI/2; fl.position.set(rm.x+rm.w/2, 0.02, rm.y+rm.h/2);
+    modelGroup.add(fl);
+    minX=Math.min(minX,rm.x); maxX=Math.max(maxX,rm.x+rm.w);
+    minZ=Math.min(minZ,rm.y); maxZ=Math.max(maxZ,rm.y+rm.h);
+  });
+  /* products as orange boxes */
+  (proj.products||[]).forEach(p=>{
+    if(!p.placed) return;
+    has=true;
+    const w=(p.w||24)/12, d=(p.d||24)/12, h=(p.h||24)/12;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+      new THREE.MeshLambertMaterial({color:0xffb84d}));
+    m.position.set(p.placed.x, h/2, p.placed.y);
+    m.rotation.y=-(p.placed.rot||0)*Math.PI/180;
+    modelGroup.add(m);
+  });
+  scene.add(modelGroup);
+  addScansTo(modelGroup);
+  if(has){
+    modelCenter={x:(minX+maxX)/2, z:(minZ+maxZ)/2, r:Math.max(maxX-minX,maxZ-minZ)/2+8};
+    orbit.target.set(modelCenter.x, (proj.wallHeight||8)/2, modelCenter.z);
+    orbit.dist=modelCenter.r*2.6;
+  }
+  threeResize();
+}
+$('#btnRebuild3D').addEventListener('click', ()=>{ build3D(); toast('Rebuilt from plan'); });
+$('#btnWallH').addEventListener('click', ()=>{
+  const v=parseFloat(prompt('Wall height in feet:', proj.wallHeight||8));
+  if(v>0){ proj.wallHeight=v; markDirty(); build3D(); }
+});
+$$('#threeCtrls [data-elev]').forEach(b=>b.addEventListener('click', ()=>{
+  const dir=b.dataset.elev;
+  const c=modelCenter, H=(proj.wallHeight||8);
+  if(dir==='persp'){ usingOrtho=false; return; }
+  usingOrtho=true;
+  const D=c.r*3;
+  const pos={N:[c.x, H/2, c.z-D], S:[c.x, H/2, c.z+D], E:[c.x+D, H/2, c.z], W:[c.x-D, H/2, c.z], top:[c.x, D, c.z+0.001]}[dir];
+  orthoCam.position.set(...pos);
+  orthoCam.lookAt(c.x, dir==='top'?0:H/2, c.z);
+  toast(dir==='top'?'Top view':'Elevation '+dir);
+}));
+$('#btnSnap3D').addEventListener('click', async ()=>{
+  const durl=renderer.domElement.toDataURL('image/jpeg',0.92);
+  const blob=dataURLToBlob(durl);
+  const fileId=await storeFile(blob,'image/jpeg','3d-view.jpg');
+  proj.photos.push({id:uid(), fileId, kind:'image', caption:'3D / elevation view', pin:null, measure:{calib:null,lines:[]}, ts:Date.now()});
+  markDirty(); renderPhotoGrid(); toast('View saved to Photos ✓');
+});
+function bindOrbit(){
+  const el=renderer.domElement;
+  let dn=null; const tp=new Map();
+  el.style.touchAction='none';
+  el.addEventListener('pointerdown', e=>{ el.setPointerCapture(e.pointerId); tp.set(e.pointerId,{x:e.clientX,y:e.clientY}); dn={x:e.clientX,y:e.clientY,theta:orbit.theta,phi:orbit.phi,dist:orbit.dist}; });
+  el.addEventListener('pointermove', e=>{
+    if(!tp.has(e.pointerId)) return;
+    tp.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(tp.size===2){
+      const [a,b]=[...tp.values()];
+      const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(!dn.pinch) dn.pinch=d;
+      orbit.dist=Math.max(8,Math.min(600,dn.dist*dn.pinch/d));
+      return;
+    }
+    if(!dn) return;
+    orbit.theta=dn.theta-(e.clientX-dn.x)*0.008;
+    orbit.phi=Math.max(0.12,Math.min(1.5,dn.phi-(e.clientY-dn.y)*0.006));
+  });
+  el.addEventListener('pointerup', e=>{ tp.delete(e.pointerId); if(tp.size<2&&dn) dn.pinch=null; if(!tp.size) dn=null; });
+  el.addEventListener('wheel', e=>{ e.preventDefault(); orbit.dist=Math.max(8,Math.min(600,orbit.dist*(e.deltaY>0?1.1:0.9))); },{passive:false});
+}
+function animate(){
+  requestAnimationFrame(animate);
+  if(activeView!=='3d'||!renderer) return;
+  const o=orbit;
+  camera.position.set(
+    o.target.x + o.dist*Math.sin(o.phi)*Math.cos(o.theta),
+    o.target.y + o.dist*Math.cos(o.phi),
+    o.target.z + o.dist*Math.sin(o.phi)*Math.sin(o.theta));
+  camera.lookAt(o.target);
+  renderer.render(scene, usingOrtho?orthoCam:camera);
+}
+
+/* ============ MAP ============ */
+let map=null, satLayer=null, marker=null;
+function initMap(){
+  if(map) return;
+  if(typeof L==='undefined'){ toast('Map library could not load — check your connection and reload'); return; }
+  map=L.map('map',{zoomControl:true}).setView([41.4, -70.6], 12);   // Martha's Vineyard default
+  const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'© OpenStreetMap'});
+  satLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom:20, attribution:'Imagery © Esri'});
+  satLayer.addTo(map);
+  L.control.layers({'Satellite':satLayer,'Street map':osm}).addTo(map);
+  if(proj&&proj.lat){ map.setView([proj.lat,proj.lng],19); setMarker(proj.lat,proj.lng); }
+  map.on('click', e=>{
+    setMarker(e.latlng.lat, e.latlng.lng);
+    proj.lat=e.latlng.lat; proj.lng=e.latlng.lng; markDirty();
+  });
+}
+function setMarker(lat,lng){
+  if(marker) marker.remove();
+  marker=L.marker([lat,lng]).addTo(map);
+}
+$('#btnGeocode').addEventListener('click', geocode);
+$('#addrInput').addEventListener('keydown', e=>{ if(e.key==='Enter') geocode(); });
+async function geocode(){
+  const q=$('#addrInput').value.trim(); if(!q) return;
+  toast('Searching…');
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
+    const js=await r.json();
+    if(!js.length){ toast('Address not found'); return; }
+    const {lat,lon,display_name}=js[0];
+    map.setView([+lat,+lon],19); setMarker(+lat,+lon);
+    proj.lat=+lat; proj.lng=+lon; proj.address=display_name; markDirty();
+    toast('Found ✓ — zoom/pan, then 🛰→📐 to capture a scaled site plan');
+  }catch(e){ toast('Search failed — check connection'); }
+}
+$('#btnLocate').addEventListener('click', ()=>{
+  if(!navigator.geolocation){ toast('No location access in this browser'); return; }
+  toast('Locating…');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const {latitude:lat, longitude:lng}=pos.coords;
+    map.setView([lat,lng],19); setMarker(lat,lng);
+    proj.lat=lat; proj.lng=lng; markDirty();
+    toast('Location set ✓');
+  }, ()=>toast('Could not get location — allow location access'));
+});
+
+/* capture the current satellite view as a *scaled* site plan base image */
+$('#btnSatCapture').addEventListener('click', async ()=>{
+  if(!map){ toast('Open the map first'); return; }
+  toast('Capturing satellite view…');
+  try{
+    const z=Math.min(20, map.getZoom());
+    const b=map.getBounds();
+    const t0=latLngToTile(b.getNorth(), b.getWest(), z);
+    const t1=latLngToTile(b.getSouth(), b.getEast(), z);
+    const x0=Math.floor(t0.x), y0=Math.floor(t0.y), x1=Math.floor(t1.x), y1=Math.floor(t1.y);
+    const nx=x1-x0+1, ny=y1-y0+1;
+    if(nx*ny>36){ toast('Zoom in more first (area too large)'); return; }
+    const c=document.createElement('canvas'); c.width=nx*256; c.height=ny*256;
+    const cx=c.getContext('2d');
+    await Promise.all([...Array(nx*ny)].map((_,i)=>{
+      const tx=x0+i%nx, ty=y0+Math.floor(i/nx);
+      return new Promise(res=>{
+        const im=new Image(); im.crossOrigin='anonymous';
+        im.onload=()=>{ cx.drawImage(im,(tx-x0)*256,(ty-y0)*256); res(); };
+        im.onerror=res;
+        im.src=`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`;
+      });
+    }));
+    /* ground resolution (m/px) at this latitude/zoom, then convert to feet */
+    const lat=map.getCenter().lat;
+    const mPerPx=156543.03392*Math.cos(lat*Math.PI/180)/Math.pow(2,z)/ (256/256);
+    const ftPerPx=mPerPx*3.28084;
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+    const fileId=await storeFile(blob,'image/jpeg','site-satellite.jpg');
+    pushUndo();
+    proj.baseImage={fileId, x:0, y:0, w:c.width*ftPerPx, h:c.height*ftPerPx, opacity:85};
+    delete baseImgCache[fileId];
+    markDirty();
+    $$('#tabbar .tab').find(t=>t.dataset.view==='plan').click();
+    $('#imgOpacityWrap').style.display='flex';
+    planFit();
+    toast('Site plan captured & auto-scaled ✓ — draw your fence/deck right on it');
+  }catch(e){ console.error(e); toast('Capture failed — try zooming in'); }
+});
+function latLngToTile(lat,lng,z){
+  const n=Math.pow(2,z);
+  return { x:(lng+180)/360*n,
+    y:(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n };
+}
+
+/* ======== js5_ideas_products.js ======== */
+/* ============ IDEAS — AI RENDERINGS (free, no signup) ============ */
+function refreshIdeaSpaces(){
+  const sel=$('#ideaSpace');
+  const opts=['<option value="">— general / whole house —</option>'];
+  proj.pins.forEach(p=>opts.push(`<option value="${p.id}">📍 ${esc(p.name||'pin')}</option>`));
+  proj.rooms.forEach((r,i)=>opts.push(`<option value="room-${i}">⬚ ${esc(r.name||'Room')}</option>`));
+  sel.innerHTML=opts.join('');
+}
+
+/* voice input */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$$('.micbtn').forEach(btn=>{
+  if(!SR){ btn.style.display='none'; return; }
+  let rec=null;
+  btn.addEventListener('click', ()=>{
+    if(rec){ rec.stop(); return; }
+    rec=new SR(); rec.lang='en-US'; rec.interimResults=true; rec.continuous=false;
+    const target=$('#'+btn.dataset.mic);
+    const base=target.value?target.value.trim()+' ':'';
+    btn.classList.add('listening'); btn.textContent='◼';
+    rec.onresult=e=>{
+      let txt=''; for(const res of e.results) txt+=res[0].transcript;
+      target.value=base+txt;
+    };
+    rec.onend=()=>{ btn.classList.remove('listening'); btn.textContent='🎤'; rec=null; };
+    rec.onerror=()=>{ toast('Mic unavailable — check permission'); };
+    rec.start();
+    toast('Listening… tap ◼ to stop');
+  });
+});
+
+function buildPrompt(seedTag){
+  const space=$('#ideaSpace');
+  const spaceName=space.selectedIndex>0? space.options[space.selectedIndex].text.replace(/^..\s*/,'') : '';
+  const existing=$('#ideaExisting').value.trim();
+  const change=$('#ideaChange').value.trim();
+  const style=$('#ideaStyle').value;
+  const viewTyp=$('#ideaView').value;
+  let p=`photorealistic ${viewTyp} of a ${spaceName||'home space'} after renovation. `;
+  if(existing) p+=`The existing space: ${existing}. `;
+  if(change) p+=`Renovation: ${change}. `;
+  p+=`Style: ${style}. Realistic materials and textures, natural lighting, high detail, architectural photography, 4k${seedTag?', variation '+seedTag:''}`;
+  return p;
+}
+$('#btnGenerate').addEventListener('click', ()=>{
+  const change=$('#ideaChange').value.trim();
+  if(!change){ toast('Describe what you want to do first (type or 🎤)'); return; }
+  const n=+$('#ideaCount').value;
+  const holder=$('#renderResults');
+  holder.innerHTML='';
+  const card=document.createElement('div'); card.className='card';
+  card.innerHTML=`<h3>Generated options</h3><div class="sub">Rendering with free AI (FLUX via pollinations.ai) — each image takes ~10–30s. Tap <b>💾 Save</b> on ones you like.</div>`;
+  holder.appendChild(card);
+  for(let i=0;i<n;i++){
+    const prompt=buildPrompt(i? String.fromCharCode(65+i):'');
+    const seed=Math.floor(Math.random()*1e6);
+    const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=768&seed=${seed}&model=flux&nologo=true`;
+    const wrap=document.createElement('div'); wrap.style.marginBottom='12px';
+    wrap.innerHTML=`<div class="sub" style="margin:6px 0 4px">Option ${String.fromCharCode(65+i)}</div>
+      <img class="renderimg" alt="rendering option ${i+1}">
+      <div class="row" style="margin-top:6px">
+        <button class="btn secondary bsave" disabled>💾 Save to project</button>
+        <button class="btn secondary bagain">🎲 Re-roll</button>
+      </div>`;
+    card.appendChild(wrap);
+    const img=wrap.querySelector('img');
+    const bsave=wrap.querySelector('.bsave');
+    const load=(u)=>{ img.src=u; bsave.disabled=true;
+      img.onload=()=>{ bsave.disabled=false; };
+      img.onerror=()=>{ img.alt='generation failed — try again'; toast('One render failed — tap 🎲 to retry'); };
+    };
+    load(url);
+    wrap.querySelector('.bagain').addEventListener('click', ()=>{
+      load(`https://image.pollinations.ai/prompt/${encodeURIComponent(buildPrompt('re'+Date.now()%97))}?width=1024&height=768&seed=${Math.floor(Math.random()*1e6)}&model=flux&nologo=true`);
+    });
+    bsave.addEventListener('click', async ()=>{
+      bsave.disabled=true; bsave.textContent='Saving…';
+      try{
+        /* draw through canvas to capture the image data regardless of CORS mode */
+        const resp=await fetch(img.src);
+        const blob=await resp.blob();
+        const fileId=await storeFile(blob,'image/jpeg','render.jpg');
+        const spaceVal=$('#ideaSpace').value;
+        const rec={id:uid(), fileId, prompt, space:spaceVal, ts:Date.now()};
+        proj.renders.push(rec);
+        /* also add to photo library so it can be pinned/attached */
+        proj.photos.push({id:uid(), fileId, kind:'image', caption:'AI option — '+change.slice(0,40), pin:null, measure:{calib:null,lines:[]}, ts:Date.now()});
+        if(spaceVal && !spaceVal.startsWith('room-')){
+          const p=proj.pins.find(x=>x.id===spaceVal);
+          if(p) (p.photoIds=p.photoIds||[]).push(proj.photos[proj.photos.length-1].id);
+        }
+        markDirty(); renderRenderGrid(); renderPhotoGrid();
+        bsave.textContent='Saved ✓';
+      }catch(e){ console.error(e); bsave.textContent='💾 Save to project'; bsave.disabled=false; toast('Save failed — long-press the image to save it manually'); }
+    });
+  }
+  card.scrollIntoView({behavior:'smooth'});
+});
+async function renderRenderGrid(){
+  const g=$('#renderGrid'); g.innerHTML='';
+  $('#rendersEmpty').style.display=proj.renders.length?'none':'block';
+  for(const r of [...proj.renders].reverse()){
+    const url=await fileURL(r.fileId); if(!url) continue;
+    const cell=document.createElement('div'); cell.className='photocell';
+    cell.innerHTML=`<img src="${url}" loading="lazy">`;
+    cell.addEventListener('click', ()=>{
+      if(confirm('Delete this saved rendering? (Cancel = keep)')){
+        proj.renders=proj.renders.filter(x=>x.id!==r.id); markDirty(); renderRenderGrid();
+      }
+    });
+    g.appendChild(cell);
+  }
+}
+
+/* ============ PRODUCTS ============ */
+$$('[data-shop]').forEach(b=>b.addEventListener('click', ()=>{
+  const q=encodeURIComponent($('#prodSearch').value.trim()||'bathroom vanity');
+  const urls={
+    google:`https://www.google.com/search?tbm=shop&q=${q}`,
+    homedepot:`https://www.homedepot.com/s/${q}`,
+    lowes:`https://www.lowes.com/search?searchTerm=${q}`,
+    wayfair:`https://www.wayfair.com/keyword.php?keyword=${q}`,
+    ikea:`https://www.ikea.com/us/en/search/?q=${q}`
+  };
+  window.open(urls[b.dataset.shop],'_blank');
+  toast('Opens in a new tab — copy the product name, size & link back here');
+}));
+$('#btnAddProduct').addEventListener('click', ()=>{
+  const name=$('#prodName').value.trim();
+  if(!name){ toast('Give the product a name'); return; }
+  proj.products.push({id:uid(), name, url:$('#prodUrl').value.trim(),
+    w:+$('#prodW').value||24, d:+$('#prodD').value||24, h:+$('#prodH').value||24,
+    notes:$('#prodNotes').value.trim(), placed:null});
+  ['prodName','prodUrl','prodW','prodD','prodH','prodNotes'].forEach(id=>$('#'+id).value='');
+  markDirty(); renderProductList(); toast('Saved — tap "Place on plan" to drop it in a room');
+});
+function renderProductList(){
+  const holder=$('#productList'); holder.innerHTML='';
+  if(!proj.products.length){ holder.innerHTML='<div class="empty">Saved products appear here with real dimensions, ready to place on your plan.</div>'; return; }
+  proj.products.forEach(p=>{
+    const div=document.createElement('div'); div.className='card';
+    div.innerHTML=`<h3>${esc(p.name)}</h3>
+      <div class="sub">${p.w}″W × ${p.d}″D × ${p.h}″H ${p.notes? '· '+esc(p.notes):''}
+      ${p.url? `· <a href="${esc(p.url)}" target="_blank">link</a>`:''}</div>
+      <div class="row">
+        <button class="btn secondary bplace">${p.placed?'📐 Placed ✓ (re-place)':'📐 Place on plan'}</button>
+        <button class="btn danger bdel">✕</button>
+      </div>`;
+    div.querySelector('.bplace').addEventListener('click', ()=>{
+      pushUndo();
+      /* place at center of current plan view */
+      const r=$('#planWrap').getBoundingClientRect();
+      const [wx,wy]=S2W(r.width/2,r.height/2);
+      p.placed={x:wx, y:wy, rot:0};
+      markDirty();
+      $$('#tabbar .tab').find(t=>t.dataset.view==='plan').click();
+      planDraw();
+      toast(`"${p.name}" placed — drag it into position with Select`);
+    });
+    div.querySelector('.bdel').addEventListener('click', ()=>{
+      if(confirm('Remove this product?')){ proj.products=proj.products.filter(x=>x.id!==p.id); markDirty(); renderProductList(); planDraw(); }
+    });
+    holder.appendChild(div);
+  });
+}
+
+/* ======== js6_scans_pdf.js ======== */
+/* ============ 3D SCAN IMPORT (GLB/GLTF/OBJ from MagicPlan, Scaniverse, Polycam…) ============ */
+const scriptCache={};
+function loadScript(url){
+  if(scriptCache[url]) return scriptCache[url];
+  scriptCache[url]=new Promise((res,rej)=>{
+    const sc=document.createElement('script'); sc.src=url;
+    sc.onload=res; sc.onerror=()=>{ delete scriptCache[url]; rej(new Error('load fail '+url)); };
+    document.head.appendChild(sc);
+  });
+  return scriptCache[url];
+}
+const scanCache={}; // fileId -> THREE.Object3D (unscaled, centered)
+
+$('#btnImportScan').addEventListener('click', ()=>$('#fileScan').click());
+$('#btnImportScan2').addEventListener('click', ()=>$('#fileScan').click());
+$('#btnScans').addEventListener('click', ()=>{ renderScansList(); openModal('scansModal'); });
+
+$('#fileScan').addEventListener('change', async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  if(f.size>250*1024*1024){ toast('That scan is over 250 MB — export a reduced/medium version'); e.target.value=''; return; }
+  toast('Importing scan… (large scans can take a minute)', 5000);
+  try{
+    const ext=f.name.split('.').pop().toLowerCase();
+    const fileId=await storeFile(f, f.type||'model/'+ext, f.name);
+    proj.scans=proj.scans||[];
+    proj.scans.push({id:uid(), fileId, name:f.name, ext, unit:'m', visible:true});
+    markDirty();
+    await build3D();
+    $$('#tabbar .tab').find(t=>t.dataset.view==='3d').click();
+    toast('Scan imported ✓ — it appears in the 3D view to scale');
+  }catch(err){ console.error(err); toast('Could not import that scan file'); }
+  e.target.value='';
+});
+
+async function parseScan(scan){
+  if(scanCache[scan.fileId]) return scanCache[scan.fileId];
+  const rec=await idb.get('files', scan.fileId); if(!rec) return null;
+  let obj=null;
+  if(scan.ext==='obj'){
+    await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js');
+    obj=new THREE.OBJLoader().parse(await rec.blob.text());
+    obj.traverse(m=>{ if(m.isMesh && (!m.material || !m.material.map))
+      m.material=new THREE.MeshLambertMaterial({color:0xb8c4d4}); });
+  } else {
+    await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js');
+    const buf=await rec.blob.arrayBuffer();
+    obj=await new Promise((res,rej)=>new THREE.GLTFLoader().parse(buf, '', g=>res(g.scene), rej));
+  }
+  if(!obj) return null;
+  /* center on origin, rest on floor */
+  const box=new THREE.Box3().setFromObject(obj);
+  const c=box.getCenter(new THREE.Vector3());
+  obj.position.sub(new THREE.Vector3(c.x, box.min.y, c.z));
+  const wrap=new THREE.Group(); wrap.add(obj);
+  scanCache[scan.fileId]=wrap;
+  return wrap;
+}
+const UNIT2FT={m:3.28084, cm:0.0328084, ft:1, in:1/12};
+async function addScansTo(group){
+  for(const scan of (proj.scans||[])){
+    if(!scan.visible) continue;
+    try{
+      const obj=await parseScan(scan);
+      if(!obj) continue;
+      const k=UNIT2FT[scan.unit||'m'];
+      obj.scale.setScalar(k);
+      obj.position.set(scan.x||0, 0, scan.y||0);
+      obj.rotation.y=(scan.rot||0)*Math.PI/180;
+      group.add(obj.clone ? obj : obj);
+    }catch(e){ console.error('scan',e); toast('One scan failed to load ('+scan.name+')'); }
+  }
+}
+function renderScansList(){
+  const holder=$('#scansList'); holder.innerHTML='';
+  if(!(proj.scans||[]).length){ holder.innerHTML='<div class="empty">No scans yet. Scan a room by walking through it with a scanner app, export GLB, import here.</div>'; return; }
+  proj.scans.forEach(sc=>{
+    const div=document.createElement('div'); div.className='card'; div.style.marginBottom='8px';
+    div.innerHTML=`<b>${esc(sc.name)}</b>
+      <div class="row" style="margin-top:8px">
+        <label style="font-size:13px"><input type="checkbox" ${sc.visible?'checked':''} data-vis> visible</label>
+        <select data-unit style="max-width:130px">
+          <option value="m" ${sc.unit==='m'?'selected':''}>meters (default)</option>
+          <option value="cm" ${sc.unit==='cm'?'selected':''}>centimeters</option>
+          <option value="ft" ${sc.unit==='ft'?'selected':''}>feet</option>
+          <option value="in" ${sc.unit==='in'?'selected':''}>inches</option>
+        </select>
+        <button class="btn danger" data-del>✕</button>
+      </div>`;
+    div.querySelector('[data-vis]').addEventListener('change', e=>{ sc.visible=e.target.checked; markDirty(); build3D(); });
+    div.querySelector('[data-unit]').addEventListener('change', e=>{ sc.unit=e.target.value; markDirty(); build3D(); });
+    div.querySelector('[data-del]').addEventListener('click', async ()=>{
+      if(!confirm('Remove this scan from the project?')) return;
+      proj.scans=proj.scans.filter(x=>x.id!==sc.id);
+      delete scanCache[sc.fileId];
+      await idb.del('files', sc.fileId);
+      markDirty(); renderScansList(); build3D();
+    });
+    holder.appendChild(div);
+  });
+}
+
+/* ============ CONTRACTOR PDF EXPORT ============ */
+$('#btnExportPDF').addEventListener('click', exportContractorPDF);
+async function exportContractorPDF(){
+  const hasGeo=(proj.walls||[]).length||(proj.rooms||[]).length;
+  if(!hasGeo){ toast('Draw some walls or rooms first'); return; }
+  toast('Building PDF…');
+  try{ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'); }
+  catch(e){ toast('Could not load the PDF library — check connection'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc=new jsPDF({orientation:'landscape', unit:'in', format:'letter'});   // 11 x 8.5
+
+  /* ----- geometry bbox (feet) ----- */
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  const feed=(x,y)=>{minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);};
+  (proj.walls||[]).forEach(w=>{feed(w.x1,w.y1);feed(w.x2,w.y2);});
+  (proj.rooms||[]).forEach(r=>{feed(r.x,r.y);feed(r.x+r.w,r.y+r.h);});
+  (proj.dims||[]).forEach(d=>{feed(d.x1,d.y1);feed(d.x2,d.y2);});
+  minX-=2;minY-=2;maxX+=2;maxY+=2;
+  const bw=maxX-minX, bh=maxY-minY;
+
+  /* ----- pick a standard architectural scale ----- */
+  const M=0.5, areaW=11-2*M, areaH=8.5-2*M-1.0;                 // 1.0in for title block
+  const scales=[[1,'1" = 1\'-0"'],[0.75,'3/4" = 1\'-0"'],[0.5,'1/2" = 1\'-0"'],[0.375,'3/8" = 1\'-0"'],
+    [0.25,'1/4" = 1\'-0"'],[0.1875,'3/16" = 1\'-0"'],[0.125,'1/8" = 1\'-0"'],[0.09375,'3/32" = 1\'-0"'],
+    [0.0625,'1/16" = 1\'-0"'],[0.03125,'1/32" = 1\'-0"']];
+  let SC=scales[scales.length-1];
+  for(const s of scales){ if(bw*s[0]<=areaW && bh*s[0]<=areaH){ SC=s; break; } }
+  const k=SC[0];
+  const ox=M+(areaW-bw*k)/2 - minX*k, oy=M+(areaH-bh*k)/2 - minY*k;
+  const X=x=>ox+x*k, Y=y=>oy+y*k;
+
+  /* ----- optional underlay ----- */
+  if(proj.baseImage && confirm('Include the imported plan / satellite image as a light underlay?')){
+    try{
+      const b=proj.baseImage, img=baseImgCache[b.fileId];
+      if(img&&img.complete){
+        const c=document.createElement('canvas');
+        c.width=Math.min(2000,img.width); c.height=Math.round(c.width*img.height/img.width);
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:0.25}));
+        doc.addImage(c.toDataURL('image/jpeg',0.7),'JPEG',X(b.x),Y(b.y),b.w*k,b.h*k);
+        doc.restoreGraphicsState();
+      }
+    }catch(e){ console.error('underlay',e); }
+  }
+
+  /* ----- rooms ----- */
+  doc.setDrawColor(120); doc.setLineWidth(0.008);
+  (proj.rooms||[]).forEach(r=>{
+    doc.rect(X(r.x),Y(r.y),r.w*k,r.h*k);
+    doc.setFontSize(8); doc.setTextColor(60);
+    doc.text(`${r.name||'ROOM'}`, X(r.x+r.w/2), Y(r.y+r.h/2)-0.05, {align:'center'});
+    doc.text(`${fmtLen(r.w)} x ${fmtLen(r.h)}`, X(r.x+r.w/2), Y(r.y+r.h/2)+0.09, {align:'center'});
+  });
+  /* ----- walls (double-line, architectural) ----- */
+  doc.setDrawColor(0); doc.setFillColor(0);
+  const t=0.4*k;                                                 // 0.4 ft wall thickness
+  (proj.walls||[]).forEach(w=>{
+    const dx=w.x2-w.x1, dy=w.y2-w.y1, L=Math.hypot(dx,dy); if(!L) return;
+    const nx=-dy/L*t/2, ny=dx/L*t/2;
+    doc.setLineWidth(0.006);
+    doc.lines([[dx*k,dy*k]], X(w.x1)+nx, Y(w.y1)+ny);
+    doc.lines([[dx*k,dy*k]], X(w.x1)-nx, Y(w.y1)-ny);
+    /* wall length annotation */
+    doc.setFontSize(7); doc.setTextColor(0);
+    doc.text(fmtLen(L), X((w.x1+w.x2)/2), Y((w.y1+w.y2)/2)-0.07, {align:'center'});
+  });
+  /* ----- dimension lines ----- */
+  doc.setDrawColor(0); doc.setLineWidth(0.005);
+  (proj.dims||[]).forEach(d=>{
+    doc.line(X(d.x1),Y(d.y1),X(d.x2),Y(d.y2));
+    const a=Math.atan2(d.y2-d.y1,d.x2-d.x1)+Math.PI/2, T=0.05;
+    [[d.x1,d.y1],[d.x2,d.y2]].forEach(([px,py])=>{
+      doc.line(X(px)-Math.cos(a)*T, Y(py)-Math.sin(a)*T, X(px)+Math.cos(a)*T, Y(py)+Math.sin(a)*T);
+    });
+    doc.setFontSize(8);
+    doc.text(fmtLen(Math.hypot(d.x2-d.x1,d.y2-d.y1)), X((d.x1+d.x2)/2), Y((d.y1+d.y2)/2)-0.05, {align:'center'});
+  });
+  /* ----- labels & pins ----- */
+  doc.setFontSize(9); doc.setTextColor(0);
+  (proj.labels||[]).forEach(l=>doc.text(l.text, X(l.x), Y(l.y), {align:'center'}));
+  (proj.pins||[]).forEach((p,i)=>{
+    doc.setFillColor(0); doc.circle(X(p.x),Y(p.y),0.05,'F');
+    doc.setFontSize(7);
+    doc.text(`P${i+1} ${p.name||''}`.trim(), X(p.x)+0.08, Y(p.y)+0.03);
+  });
+  /* ----- placed products (dashed) ----- */
+  doc.setLineDashPattern([0.04,0.03],0); doc.setDrawColor(80);
+  (proj.products||[]).forEach(p=>{
+    if(!p.placed) return;
+    const wft=(p.w||24)/12, dft=(p.d||24)/12;
+    doc.rect(X(p.placed.x-wft/2), Y(p.placed.y-dft/2), wft*k, dft*k);
+    doc.setFontSize(6.5);
+    doc.text(p.name.slice(0,22), X(p.placed.x), Y(p.placed.y), {align:'center'});
+  });
+  doc.setLineDashPattern([],0);
+
+  titleBlock(doc,'FLOOR PLAN', SC[1]);
+
+  /* ================= PAGE 2 — ELEVATIONS ================= */
+  const H=proj.wallHeight||8;
+  if((proj.walls||[]).length){
+    doc.addPage('letter','landscape');
+    const dirs=[['NORTH','x'],['SOUTH','x'],['EAST','y'],['WEST','y']];
+    const qw=(11-3*M)/2, qh=(8.5-1.0-3*M)/2;
+    dirs.forEach((D,i)=>{
+      const [label,axis]=D;
+      /* project walls onto axis, merge intervals */
+      let iv=(proj.walls||[]).map(w=> axis==='x' ? [Math.min(w.x1,w.x2),Math.max(w.x1,w.x2)] : [Math.min(w.y1,w.y2),Math.max(w.y1,w.y2)])
+        .filter(v=>v[1]-v[0]>0.01).sort((a,b)=>a[0]-b[0]);
+      const merged=[];
+      iv.forEach(v=>{ const last=merged[merged.length-1];
+        if(last && v[0]<=last[1]+0.01) last[1]=Math.max(last[1],v[1]); else merged.push([...v]); });
+      if(!merged.length) return;
+      const w0=merged[0][0], w1=merged[merged.length-1][1], spanW=w1-w0;
+      const ek=Math.min(qw/(spanW+4), qh/(H+5));
+      const px0=M+(i%2)*(qw+M)+(qw-spanW*ek)/2;
+      const py0=M+Math.floor(i/2)*(qh+M)+qh-1.0;
+      /* ground line */
+      doc.setDrawColor(0); doc.setLineWidth(0.012);
+      doc.line(px0-0.3, py0, px0+spanW*ek+0.3, py0);
+      doc.setLineWidth(0.008);
+      merged.forEach(v=>{ doc.rect(px0+(v[0]-w0)*ek, py0-H*ek, (v[1]-v[0])*ek, H*ek); });
+      /* overall width + height dims */
+      doc.setFontSize(7);
+      doc.text(fmtLen(spanW), px0+spanW*ek/2, py0+0.18, {align:'center'});
+      doc.text(fmtLen(H), px0+spanW*ek+0.42, py0-H*ek/2);
+      doc.line(px0, py0+0.08, px0+spanW*ek, py0+0.08);
+      doc.line(px0+spanW*ek+0.34, py0, px0+spanW*ek+0.34, py0-H*ek);
+      doc.setFontSize(9);
+      doc.text(label+' ELEVATION', px0+spanW*ek/2, py0+0.42, {align:'center'});
+    });
+    titleBlock(doc,'ELEVATIONS','see plan · wall ht '+fmtLen(H));
+  }
+
+  doc.save((proj.name.replace(/[^\w\- ]/g,'')||'project')+'-drawings.pdf');
+  toast('Contractor PDF downloaded ✓');
+}
+function titleBlock(doc, sheet, scaleTxt){
+  const y=8.5-0.5-0.85;
+  doc.setDrawColor(0); doc.setLineWidth(0.012);
+  doc.rect(0.5, y, 10, 0.85);
+  doc.line(4.6, y, 4.6, y+0.85); doc.line(7.6, y, 7.6, y+0.85);
+  doc.setFontSize(13); doc.setTextColor(0); doc.setFont(undefined,'bold');
+  doc.text((proj.name||'PROJECT').toUpperCase(), 0.68, y+0.35);
+  doc.setFont(undefined,'normal'); doc.setFontSize(8); doc.setTextColor(70);
+  doc.text((proj.address||'').slice(0,60), 0.68, y+0.58);
+  doc.text('Not for construction — verify all dimensions on site.', 0.68, y+0.74);
+  doc.setFontSize(11); doc.setTextColor(0);
+  doc.text(sheet, 4.78, y+0.35);
+  doc.setFontSize(8); doc.setTextColor(70);
+  doc.text('Scale: '+scaleTxt, 4.78, y+0.58);
+  doc.text('Date: '+new Date().toLocaleDateString(), 7.78, y+0.35);
+  doc.text('Made with HomeStudio', 7.78, y+0.58);
+}
+
+/* ============ INIT ============ */
+(async function init(){
+  try{ await openDB(); }
+  catch(e){ memMode=true; setTimeout(()=>toast('Note: this browser blocks storage — your work will not be saved. Use Export project to keep it.', 6000), 1200); }
+  projects = await idb.all('projects');
+  if(!projects.length){
+    /* starter projects */
+    proj=newProject('Vineyard house');
+    await idb.put('projects', JSON.parse(JSON.stringify(proj)));
+    const p2=newProject("Friend's bathroom remodel");
+    await idb.put('projects', JSON.parse(JSON.stringify(p2)));
+  }
+  await loadProjectList();
+  const last=lsGet('hs_last');
+  await switchProject(projects.find(p=>p.id===last)? last : projects[0].id);
+  planResize();
+  if(proj.baseImage) $('#imgOpacityWrap').style.display='flex';
+  /* first-run tip */
+  if(!lsGet('hs_tip')){
+    lsSet('hs_tip','1');
+    setTimeout(()=>toast('Tip: Import your MagicPlan PDF with 📄 Import plan, or capture your yard from the Map tab', 6000), 800);
+  }
+})();
+</script>
+</body>
+</html>
